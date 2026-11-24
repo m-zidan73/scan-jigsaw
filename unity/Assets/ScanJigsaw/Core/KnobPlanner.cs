@@ -29,6 +29,7 @@ namespace ScanJigsaw.Core
                     list.Add(a < b ? (v, u) : (u, v));
                 }
             float meanEdge = edgeCount > 0 ? (float)(edgeSum / edgeCount) : 0f;
+            var regionRadius = RegionRadii(g, labels);
 
             var knobs = new List<Knob>();
             foreach (var kv in pairs)
@@ -56,6 +57,9 @@ namespace ScanJigsaw.Core
                 bool lowOwns = rng.NextDouble() < 0.5;
                 float shift = ((float)rng.NextDouble() * 2f - 1f) * 0.15f * length;
                 float sizeFactor = (1f + ((float)rng.NextDouble() * 2f - 1f) * 0.2f) * s.KnobScale;
+                // A knob reaches 0.38 L into its neighbour; never let it swallow a small region.
+                int other = lowOwns ? labelHi : labelLo;
+                sizeFactor = Mathf.Min(sizeFactor, 0.45f * regionRadius[other] / (0.38f * length));
 
                 // Rough direction along the border: between its two far ends.
                 var end1 = Farthest(mids, mean);
@@ -88,6 +92,24 @@ namespace ScanJigsaw.Core
                     0.5f * length));
             }
             return knobs;
+        }
+
+        /// <summary>Per region: the largest distance from its centroid to one of its vertices.</summary>
+        static float[] RegionRadii(MeshGraph g, int[] labels)
+        {
+            int n = 0;
+            foreach (int l in labels) n = Mathf.Max(n, l + 1);
+            var sum = new Vector3[n];
+            var count = new int[n];
+            for (int v = 0; v < g.VertexCount; v++) { sum[labels[v]] += g.Positions[v]; count[labels[v]]++; }
+            var radius = new float[n];
+            for (int v = 0; v < g.VertexCount; v++)
+            {
+                int l = labels[v];
+                float d = (g.Positions[v] - sum[l] / Mathf.Max(count[l], 1)).magnitude;
+                if (d > radius[l]) radius[l] = d;
+            }
+            return radius;
         }
 
         static Vector3 Farthest(Vector3[] pts, Vector3 from)

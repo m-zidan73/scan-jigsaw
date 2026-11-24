@@ -1,0 +1,9 @@
+{
+    "name": "ScanJigsaw.Tests.PlayMode",
+    "rootNamespace": "ScanJigsaw.Tests",
+    "references": ["ScanJigsaw.Core", "ScanJigsaw.Import", "ScanJigsaw.Game", "ScanJigsaw.FX", "ScanJigsaw.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

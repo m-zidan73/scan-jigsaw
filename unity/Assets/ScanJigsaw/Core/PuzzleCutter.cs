@@ -34,28 +34,32 @@ namespace ScanJigsaw.Core
             var weld = MeshOps.Weld(mesh, 1e-5f);
             var graph = new MeshGraph(mesh, weld);
             Mark("weld+graph");
-            var rng = new System.Random(s.Seed);
-            var noise = new NoiseField(s.Seed, s.NoiseFrequency);
-            var seeds = SeedPicker.Pick(graph, mesh, weld, s.PieceCount, rng);
-            Mark("seeds");
-            progress?.Report(0.3f);
-
-            var labels = RegionGrower.Grow(graph, seeds, noise, s.NoiseAmplitude, out var dist);
-            Mark("grow");
-            var knobs = KnobPlanner.Plan(graph, labels, s, rng);
-            Mark("knobs");
-            var field = new LabelField(graph, labels, dist, knobs, noise, s.NoiseAmplitude, s.PieceCount);
-            Mark("field");
-            progress?.Report(0.5f);
-
-            var patches = SurfaceSplitter.Split(mesh, weld, field, s.PieceCount);
-            Mark("split");
-            patches = FragmentMerger.Merge(patches, s.MinFragmentFraction);
-            Mark("merge");
-            progress?.Report(0.8f);
-
             var bounds = MeshOps.Bounds(mesh);
             float modelSize = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+
+            // A rare layout can leave a piece empty or a speck (thin parts of a scan); then the
+            // whole layout is retried with another seed, so the player always gets N real pieces.
+            List<Patch> patches = null;
+            int knobCount = 0;
+            for (int attempt = 0; attempt < MaxAttempts; attempt++)
+            {
+                int seed = s.Seed + attempt * 7919;
+                var rng = new System.Random(seed);
+                var noise = new NoiseField(seed, s.NoiseFrequency);
+                var seeds = SeedPicker.Pick(graph, mesh, weld, s.PieceCount, rng);
+                progress?.Report(0.3f);
+                var labels = RegionGrower.Grow(graph, seeds, noise, s.NoiseAmplitude, out var dist);
+                var knobs = KnobPlanner.Plan(graph, labels, s, rng);
+                var field = new LabelField(graph, labels, dist, knobs, noise, s.NoiseAmplitude, s.PieceCount, seeds);
+                progress?.Report(0.5f);
+                patches = SurfaceSplitter.Split(mesh, weld, field, s.PieceCount);
+                patches = FragmentMerger.Merge(patches, s.MinFragmentFraction);
+                knobCount = knobs.Count;
+                Mark("layout#" + attempt);
+                if (AllUsable(patches, modelSize)) break;
+            }
+            progress?.Report(0.8f);
+
             var pieces = new List<PieceMesh>(patches.Count);
             for (int i = 0; i < patches.Count; i++)
             {
@@ -65,7 +69,23 @@ namespace ScanJigsaw.Core
             }
             Mark("thicken");
             progress?.Report(1f);
-            return new CutResult { Pieces = pieces, KnobCount = knobs.Count, ModelSize = modelSize, Timings = timings.ToString() };
+            return new CutResult { Pieces = pieces, KnobCount = knobCount, ModelSize = modelSize, Timings = timings.ToString() };
+        }
+
+        public const int MaxAttempts = 6;
+
+        /// <summary>Smallest piece allowed, as a fraction of the model size (radius).</summary>
+        public const float MinPieceRadiusFraction = 0.01f;
+
+        static bool AllUsable(List<Patch> patches, float modelSize)
+        {
+            foreach (var p in patches)
+            {
+                if (p.Mesh.TriangleCount == 0) return false;
+                var (_, radius) = Thickener.CentroidAndRadius(p.Mesh, 0);
+                if (radius < MinPieceRadiusFraction * modelSize) return false;
+            }
+            return true;
         }
     }
 }

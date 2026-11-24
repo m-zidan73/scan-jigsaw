@@ -23,7 +23,7 @@ namespace ScanJigsaw.Core
         readonly List<Knob>[] _knobsByLabel;
         readonly int[] _final;
 
-        public LabelField(MeshGraph g, int[] baseLabels, float[] distances, List<Knob> knobs, NoiseField noise, float amplitude, int labelCount)
+        public LabelField(MeshGraph g, int[] baseLabels, float[] distances, List<Knob> knobs, NoiseField noise, float amplitude, int labelCount, int[] seeds = null)
         {
             _g = g;
             _base = baseLabels;
@@ -39,6 +39,8 @@ namespace ScanJigsaw.Core
             }
             _final = new int[g.VertexCount];
             for (int v = 0; v < g.VertexCount; v++) _final[v] = Override(_base[v], g.Positions[v]);
+            // A region always keeps its own seed, so no knob can take a whole piece away.
+            if (seeds != null) foreach (int s in seeds) _final[s] = _base[s];
         }
 
         public int FinalLabel(int welded) => _final[welded];

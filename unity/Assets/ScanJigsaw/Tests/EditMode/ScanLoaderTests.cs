@@ -75,6 +75,30 @@ namespace ScanJigsaw.Tests
         }
 
         [UnityTest]
+        public IEnumerator Samples_CutIntoFinitePieces()
+        {
+            foreach (var path in ScanLibrary.ListSamples())
+            {
+                ScanModel model = null;
+                yield return Await(ScanLoader.LoadAsync(path, Lit), m => model = m);
+                foreach (int n in new[] { 25, 50 })
+                {
+                    var cut = PuzzleCutter.Cut(model.Mesh, new CutSettings { PieceCount = n, Seed = 1 }, null);
+                    foreach (var p in cut.Pieces)
+                    {
+                        Assert.IsTrue(Finite(p.Centroid) && float.IsFinite(p.Radius), $"{model.Name} {n}: piece {p.Id} centroid/radius");
+                        Assert.Greater(p.Mesh.TriangleCount, 0, $"{model.Name} {n}: piece {p.Id} is empty");
+                        Assert.Greater(p.Radius, 0.005f, $"{model.Name} {n}: piece {p.Id} is a speck");
+                        for (int i = 0; i < p.Mesh.Positions.Count; i++)
+                            Assert.IsTrue(Finite(p.Mesh.Positions[i]), $"{model.Name} {n}: piece {p.Id} vertex {i} = {p.Mesh.Positions[i]}");
+                    }
+                }
+            }
+        }
+
+        static bool Finite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
+
+        [UnityTest]
         public IEnumerator LoadAsync_UnknownExtension_ThrowsScanLoadException()
         {
             Exception error = null;
