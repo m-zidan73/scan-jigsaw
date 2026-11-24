@@ -88,7 +88,16 @@ namespace ScanJigsaw.UI
 
         async Task LoadScan(string path)
         {
-            _scan = await ScanLoader.LoadAsync(path, Fx.PieceShader);
+            var scan = await ScanLoader.LoadAsync(path, Fx.PieceShader);
+            ReleaseScan();
+            _scan = scan;
+        }
+
+        void ReleaseScan()
+        {
+            _scan?.Release();
+            _scan = null;
+            _cut = null;
         }
 
         public void RotateScan(int axis)
@@ -131,11 +140,13 @@ namespace ScanJigsaw.UI
             }
         }
 
-        void BuildSession()
+        void BuildSession(Texture2D[] reuseClues = null)
         {
+            if (reuseClues != null && Session != null) Session.OwnsClues = false;
             ClearSession();
             HidePreview();
-            Session = PuzzleBuilder.Build(_scan, _cut, null, StandTop, StandRadius, Fx, Seed);
+            Session = PuzzleBuilder.Build(_scan, _cut, null, StandTop, StandRadius, Fx, Seed, captureClues: reuseClues == null);
+            if (reuseClues != null) Session.Clues = reuseClues;
             Session.GhostVisible = _ghost;
             Session.CompletedEvent += OnCompleted;
             Interaction.Session = Session;
@@ -150,7 +161,9 @@ namespace ScanJigsaw.UI
         public void Restart()
         {
             if (_cut == null) return;
-            BuildSession(); // same cut and seed: the same pieces, back on the table
+            // Same cut and seed: the same pieces back on the table, and the same clue photos
+            // (re-capturing now would also catch the old pieces, which are destroyed only at frame end).
+            BuildSession(Session != null ? Session.Clues : null);
         }
 
         public void Hint()
@@ -209,7 +222,7 @@ namespace ScanJigsaw.UI
         {
             ClearSession();
             HidePreview();
-            _scan = null;
+            ReleaseScan();
             SetState(FlowState.ScanSelect);
             FrameStand();
         }
@@ -258,7 +271,11 @@ namespace ScanJigsaw.UI
 
         void HidePreview()
         {
-            if (_preview != null) Destroy(_preview);
+            if (_preview != null)
+            {
+                Destroy(_preview.GetComponent<MeshFilter>().sharedMesh);
+                Destroy(_preview);
+            }
             _preview = null;
         }
 

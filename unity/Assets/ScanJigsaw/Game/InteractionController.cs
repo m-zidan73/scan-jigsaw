@@ -21,7 +21,20 @@ namespace ScanJigsaw.Game
         public float KeyRotateDegrees = 15f;
         public float FollowSharpness = 18f;
 
-        public PuzzleSession Session { get; set; }
+        PuzzleSession _session;
+
+        public PuzzleSession Session
+        {
+            get => _session;
+            set
+            {
+                if (_session == value) return;
+                _session = value;
+                _vertexCache.Clear();
+                _glides.Clear();
+                _hovered = null;
+            }
+        }
         public PieceView Held { get; private set; }
         public InteractionState State => _sm.State;
 
@@ -358,10 +371,13 @@ namespace ScanJigsaw.Game
             return r;
         }
 
-        public void StartGlide(Transform t, Vector3 toPos, Quaternion toRot, float duration, Action done)
+        /// <summary>Glides a transform to a pose. A running glide that has a completion (a snap) is never replaced.</summary>
+        public bool StartGlide(Transform t, Vector3 toPos, Quaternion toRot, float duration, Action done)
         {
+            if (_glides.Exists(g => g.T == t && g.Done != null)) return false;
             _glides.RemoveAll(g => g.T == t);
             _glides.Add(new Glide { T = t, FromPos = t.position, ToPos = toPos, FromRot = t.rotation, ToRot = toRot, Start = Time.time, Duration = duration, Done = done });
+            return true;
         }
 
         bool IsGliding(Transform t) => _glides.Exists(g => g.T == t);

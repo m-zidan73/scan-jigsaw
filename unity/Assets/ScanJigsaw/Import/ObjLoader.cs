@@ -31,7 +31,7 @@ namespace ScanJigsaw.Import
                 // With a texture the Kd tint is usually a grey placeholder, so keep the texture's own colours.
                 materials[i] = ScanLoader.MakeMaterial(shader, src.Name, tex != null ? Color.white : src.Diffuse, tex);
             }
-            return new ScanModel { Mesh = result.Mesh, Materials = materials };
+            return new ScanModel { Mesh = result.Mesh, Materials = materials, OwnsTextures = true };
         }
     }
 }

@@ -18,6 +18,9 @@ namespace ScanJigsaw.Game
         /// <summary>Four views of the finished model, captured before the pieces are scattered.</summary>
         public Texture2D[] Clues;
 
+        /// <summary>False when the clue photos were handed on to a restarted session.</summary>
+        public bool OwnsClues = true;
+
         public IReadOnlyList<PieceView> Pieces => PieceList;
         public int Total => PieceList.Count;
         public int PlacedCount { get; private set; }
@@ -55,6 +58,24 @@ namespace ScanJigsaw.Game
             PlacedCount++;
             PiecePlaced?.Invoke(p, contactPoint);
             if (Completed) CompletedEvent?.Invoke();
+        }
+
+        /// <summary>Runtime meshes and textures aren't collected by Unity on their own; free them with the puzzle.</summary>
+        void OnDestroy()
+        {
+            foreach (var p in PieceList)
+            {
+                if (p == null) continue;
+                var mf = p.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null) Destroy(mf.sharedMesh);
+                if (p.GhostRenderer != null)
+                {
+                    var gf = p.GhostRenderer.GetComponent<MeshFilter>();
+                    if (gf != null && gf.sharedMesh != null) Destroy(gf.sharedMesh);
+                }
+            }
+            if (OwnsClues && Clues != null)
+                foreach (var t in Clues) if (t != null) Destroy(t);
         }
 
         void Update()

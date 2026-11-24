@@ -89,7 +89,8 @@ namespace ScanJigsaw.Game
         public static List<(PieceView piece, Vector3 position, Quaternion rotation)> ScatterPoses(PuzzleSession session, int seed, bool keepRotation)
         {
             var loose = new List<PieceView>();
-            foreach (var p in session.Pieces) if (!p.Placed) loose.Add(p);
+            // Pieces on the Placed layer are gliding home after a snap; leave them alone.
+            foreach (var p in session.Pieces) if (!p.Placed && p.gameObject.layer != Layers.Placed) loose.Add(p);
             var radii = new List<float>(loose.Count);
             foreach (var p in loose) radii.Add(FootprintRadius(p));
             var spots = ScatterLayout.Positions(radii, session.StandRadius, seed);

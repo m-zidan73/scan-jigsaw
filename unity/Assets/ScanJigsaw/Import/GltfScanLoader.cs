@@ -21,7 +21,7 @@ namespace ScanJigsaw.Import
         public static async Task<ScanModel> LoadAsync(string path, Shader shader)
         {
             if (!File.Exists(path)) throw new ScanLoadException($"Can't find \"{path}\".");
-            // The import is not disposed: the textures we hand on belong to it.
+            // The import owns the textures we hand on; ScanModel.Release disposes it.
             // The default defer agent spawns a DontDestroyOnLoad object, which fails outside Play mode.
             var import = new GltfImport(deferAgent: new UninterruptedDeferAgent());
             bool ok = await import.Load(new Uri(Path.GetFullPath(path)));
@@ -32,7 +32,9 @@ namespace ScanJigsaw.Import
             {
                 if (!await import.InstantiateMainSceneAsync(root.transform))
                     throw new ScanLoadException($"\"{Path.GetFileName(path)}\" has no scene to load.");
-                return Bake(root, shader);
+                var model = Bake(root, shader);
+                model.Source = import;
+                return model;
             }
             finally
             {
