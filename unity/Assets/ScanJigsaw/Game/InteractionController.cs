@@ -1,0 +1,396 @@
+using System;
+using System.Collections.Generic;
+using ScanJigsaw.FX;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace ScanJigsaw.Game
+{
+    /// <summary>
+    /// Turns mouse and keyboard input into camera moves and piece handling.
+    /// LMB on a piece: drag it (or click to carry it); LMB elsewhere: pan.
+    /// RMB: rotate the held piece, or orbit around the point under the cursor.
+    /// Scroll: glide toward the point under the cursor. Q/E, R/F: turn the held piece 15°.
+    /// A held piece rides on whatever is under the cursor (ghost, placed pieces, table).
+    /// </summary>
+    public sealed class InteractionController : MonoBehaviour
+    {
+        public CameraRig Rig;
+        public float RotateDegreesPerPixel = 0.4f;
+        public float KeyRotateDegrees = 15f;
+        public float FollowSharpness = 18f;
+
+        public PuzzleSession Session { get; set; }
+        public PieceView Held { get; private set; }
+        public InteractionState State => _sm.State;
+
+        /// <summary>Where the held piece is heading this frame (before any magnet pull).</summary>
+        public Vector3 HeldTarget { get; private set; }
+
+        public event Action<PieceView> PickedUp;
+        public event Action<PieceView, bool> Released;
+
+        /// <summary>Set by the snap system: returns true if it took the piece into its slot.</summary>
+        public Func<PieceView, bool> TryReleaseIntoSlot;
+
+        /// <summary>Set by the snap system while it pulls the held piece toward its slot.</summary>
+        public bool MagnetActive { get; set; }
+
+        readonly InteractionStateMachine _sm = new();
+        readonly Dictionary<PieceView, Vector3[]> _vertexCache = new();
+        readonly List<Glide> _glides = new();
+        float _pressTime;
+        Vector2 _pressPos;
+        Vector2 _rotateCursor;
+        PieceView _hovered;
+        LineRenderer _dropLine, _dropRing;
+
+        struct Glide
+        {
+            public Transform T;
+            public Vector3 FromPos, ToPos;
+            public Quaternion FromRot, ToRot;
+            public float Start, Duration;
+            public Action Done;
+        }
+
+        Camera Cam => Rig != null ? Rig.Camera : Camera.main;
+        bool PuzzleActive => Session != null && !Session.Paused && !Session.Completed;
+
+        void Awake()
+        {
+            _dropLine = MakeLine("Drop Line", 2);
+            _dropRing = MakeLine("Drop Ring", 33);
+        }
+
+        void Update()
+        {
+            var mouse = Mouse.current;
+            var kb = Keyboard.current;
+            UpdateGlides();
+            if (mouse == null || Cam == null) return;
+
+            var pos = mouse.position.ReadValue();
+            var delta = mouse.delta.ReadValue();
+            bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+
+            float scroll = mouse.scroll.ReadValue().y;
+            if (scroll != 0f && !overUi) Rig.ZoomAt(PointUnderCursor(pos), Mathf.Sign(scroll));
+
+            if (mouse.leftButton.wasPressedThisFrame && !overUi) OnLeftDown(pos);
+            if (mouse.leftButton.wasReleasedThisFrame) OnLeftUp(pos);
+            if (mouse.rightButton.wasPressedThisFrame && !overUi) OnRightDown(pos);
+            if (mouse.rightButton.wasReleasedThisFrame) OnRightUp();
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && _sm.IsHolding) Transition(_sm.Escape());
+
+            switch (_sm.State)
+            {
+                case InteractionState.Panning: Rig.Pan(delta); break;
+                case InteractionState.Orbiting: Rig.Orbit(delta); break;
+                case InteractionState.RotatingHeld: RotateHeld(delta); break;
+                case InteractionState.Dragging:
+                case InteractionState.Carrying: MoveHeld(pos); break;
+            }
+
+            if (Held != null && kb != null)
+            {
+                if (kb.qKey.wasPressedThisFrame) TurnHeld(Vector3.up, -KeyRotateDegrees);
+                if (kb.eKey.wasPressedThisFrame) TurnHeld(Vector3.up, KeyRotateDegrees);
+                if (kb.rKey.wasPressedThisFrame) TurnHeld(Cam.transform.right, -KeyRotateDegrees);
+                if (kb.fKey.wasPressedThisFrame) TurnHeld(Cam.transform.right, KeyRotateDegrees);
+            }
+            if (kb != null && kb.homeKey.wasPressedThisFrame) FrameAll();
+
+            UpdateHover(pos, overUi);
+            UpdateDropGuide();
+        }
+
+        // ---- input events ------------------------------------------------------------------
+
+        void OnLeftDown(Vector2 pos)
+        {
+            _pressTime = Time.unscaledTime;
+            _pressPos = pos;
+            var ray = Cam.ScreenPointToRay(pos);
+            PressTarget target = PressTarget.Nothing;
+            PieceView piece = null;
+            if (PuzzleActive && Physics.Raycast(ray, out var pickHit, 100f, Layers.PickMask))
+            {
+                piece = pickHit.collider.GetComponent<PieceView>();
+                if (piece != null && !piece.Placed && !IsGliding(piece.transform)) target = PressTarget.LoosePiece;
+            }
+            float panDepth = Vector3.Distance(Cam.transform.position, Rig.Pivot);
+            if (target != PressTarget.LoosePiece && Physics.Raycast(ray, out var hit, 100f, Layers.RideMask | Layers.PickMask))
+            {
+                target = PressTarget.Surface;
+                panDepth = hit.distance;
+            }
+
+            var before = _sm.State;
+            var after = _sm.LeftDown(target);
+            if (after == InteractionState.Dragging) PickUp(piece);
+            else if (after == InteractionState.Panning) Rig.BeginPan(panDepth);
+            Transition(after, before);
+        }
+
+        void OnLeftUp(Vector2 pos)
+        {
+            var before = _sm.State;
+            Transition(_sm.LeftUp(Time.unscaledTime - _pressTime, (pos - _pressPos).magnitude), before);
+        }
+
+        void OnRightDown(Vector2 pos)
+        {
+            var before = _sm.State;
+            var after = _sm.RightDown();
+            if (after == InteractionState.Orbiting) Rig.BeginOrbit(ChooseOrbitPivot(pos));
+            else if (after == InteractionState.RotatingHeld && before != InteractionState.RotatingHeld)
+            {
+                _rotateCursor = pos;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+        }
+
+        void OnRightUp()
+        {
+            var before = _sm.State;
+            var after = _sm.RightUp();
+            if (before == InteractionState.Orbiting) Rig.EndOrbit();
+            Transition(after, before);
+        }
+
+        /// <summary>Reacts to a state change: restores the cursor after rotating and drops the piece when holding ends.</summary>
+        void Transition(InteractionState after, InteractionState? beforeOpt = null)
+        {
+            var before = beforeOpt ?? InteractionState.RotatingHeld;
+            if (before == InteractionState.RotatingHeld && after != InteractionState.RotatingHeld && Cursor.lockState == CursorLockMode.Locked)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                Mouse.current?.WarpCursorPosition(_rotateCursor);
+            }
+            if (Held != null && after == InteractionState.Idle) Release();
+            if (Rig != null && after != InteractionState.Orbiting) Rig.EndOrbit();
+        }
+
+        // ---- holding -----------------------------------------------------------------------
+
+        void PickUp(PieceView p)
+        {
+            Held = p;
+            p.gameObject.layer = Layers.Held;
+            HeldTarget = p.transform.position + Vector3.up * 0.03f;
+            GlowDriver.SetGlow(p.Renderer, 0.6f);
+            SoundHooks.Play(SoundCue.Pick);
+            PickedUp?.Invoke(p);
+        }
+
+        void MoveHeld(Vector2 pos)
+        {
+            if (Held == null) return;
+            var ray = Cam.ScreenPointToRay(pos);
+            var verts = Vertices(Held);
+            var rot = Held.transform.rotation;
+            if (Physics.Raycast(ray, out var hit, 100f, Layers.RideMask))
+                HeldTarget = SurfaceRide.Target(hit.point, hit.normal, SurfaceRide.ExtentAlong(verts, rot, hit.normal), SurfaceRide.Hover);
+            else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter))
+                HeldTarget = SurfaceRide.Target(ray.GetPoint(enter), Vector3.up, SurfaceRide.ExtentAlong(verts, rot, Vector3.up), SurfaceRide.Hover);
+            if (!MagnetActive)
+                Held.transform.position = CameraMath.Damp(Held.transform.position, HeldTarget, FollowSharpness, Time.deltaTime);
+        }
+
+        void RotateHeld(Vector2 delta)
+        {
+            if (Held == null) return;
+            var t = Held.transform;
+            t.rotation = Quaternion.AngleAxis(delta.x * RotateDegreesPerPixel, Vector3.up)
+                         * Quaternion.AngleAxis(-delta.y * RotateDegreesPerPixel, Cam.transform.right)
+                         * t.rotation;
+        }
+
+        void TurnHeld(Vector3 axis, float degrees)
+        {
+            Held.transform.rotation = Quaternion.AngleAxis(degrees, axis) * Held.transform.rotation;
+        }
+
+        /// <summary>Lets go of the held piece: into its slot if the snap system takes it, else onto the table.</summary>
+        void Release()
+        {
+            var p = Held;
+            Held = null;
+            MagnetActive = false;
+            GlowDriver.SetGlow(p.Renderer, 0f);
+            if (TryReleaseIntoSlot != null && TryReleaseIntoSlot(p))
+            {
+                Released?.Invoke(p, true);
+                return;
+            }
+            p.gameObject.layer = Layers.Loose;
+            var flat = new Vector2(p.transform.position.x, p.transform.position.z);
+            float footprint = Footprint(p);
+            bool overTable = flat.magnitude > Session.StandRadius + footprint * 0.5f
+                             && Physics.Raycast(p.transform.position + Vector3.up * 0.01f, Vector3.down, out var below, 5f, Layers.RideMask)
+                             && below.collider.gameObject.layer == Layers.Table && below.point.y < 0.01f;
+            Vector3 spot = overTable ? new Vector3(flat.x, 0f, flat.y) : FreeSpotOutsideStand(p, flat, footprint);
+            var (restPos, restRot) = PuzzleBuilder.RestingPose(p, spot, p.transform.rotation);
+            StartGlide(p.transform, restPos, restRot, overTable ? 0.15f : 0.3f, null);
+            SoundHooks.Play(SoundCue.Drop);
+            Released?.Invoke(p, false);
+        }
+
+        Vector3 FreeSpotOutsideStand(PieceView p, Vector2 flat, float footprint)
+        {
+            float angle = flat.sqrMagnitude > 1e-6f ? Mathf.Atan2(flat.y, flat.x) : 0f;
+            float radius = Session.StandRadius + footprint + 0.05f;
+            for (int i = 0; i < 72; i++)
+            {
+                float a = angle + (i % 2 == 0 ? 1 : -1) * (i / 2) * 0.12f;
+                var c = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+                if (IsFree(p, c, footprint)) return new Vector3(c.x, 0f, c.y);
+                if (i == 71) radius += footprint * 2f;
+            }
+            return new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+        }
+
+        bool IsFree(PieceView self, Vector2 c, float r)
+        {
+            foreach (var other in Session.Pieces)
+            {
+                if (other == self || other.Placed) continue;
+                var o = new Vector2(other.transform.position.x, other.transform.position.z);
+                if ((o - c).magnitude < r + Footprint(other)) return false;
+            }
+            return true;
+        }
+
+        public void FrameAll()
+        {
+            if (Session == null) return;
+            var b = Session.ModelBounds;
+            foreach (var p in Session.Pieces) b.Encapsulate(p.Renderer.bounds);
+            Rig.Frame(b);
+        }
+
+        // ---- helpers -------------------------------------------------------------------------
+
+        Vector3 PointUnderCursor(Vector2 pos)
+        {
+            var ray = Cam.ScreenPointToRay(pos);
+            if (Physics.Raycast(ray, out var hit, 100f, Layers.RideMask | Layers.PickMask)) return hit.point;
+            if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter) && enter < 50f) return ray.GetPoint(enter);
+            return Rig.Pivot;
+        }
+
+        Vector3 ChooseOrbitPivot(Vector2 pos)
+        {
+            var ray = Cam.ScreenPointToRay(pos);
+            bool hit = Physics.Raycast(ray, out var h, 100f, Layers.RideMask | Layers.PickMask);
+            bool modelOnScreen = false;
+            Vector3 modelCenter = Vector3.zero, nearest = Vector3.zero;
+            bool hasNearest = false;
+            if (Session != null)
+            {
+                modelCenter = Session.ModelBounds.center;
+                var vp = Cam.WorldToViewportPoint(modelCenter);
+                modelOnScreen = vp.z > 0f && vp.x > 0f && vp.x < 1f && vp.y > 0f && vp.y < 1f;
+                float best = float.MaxValue;
+                foreach (var p in Session.Pieces)
+                {
+                    if (p.Placed) continue;
+                    var v = Cam.WorldToViewportPoint(p.transform.position);
+                    if (v.z <= 0f) continue;
+                    float d = (new Vector2(v.x, v.y) - new Vector2(0.5f, 0.5f)).sqrMagnitude;
+                    if (d < best) { best = d; nearest = p.transform.position; hasNearest = true; }
+                }
+            }
+            return CameraMath.ChoosePivot(hit, hit ? h.point : Vector3.zero, modelOnScreen, modelCenter, hasNearest, nearest, Rig.Pivot);
+        }
+
+        void UpdateHover(Vector2 pos, bool overUi)
+        {
+            PieceView now = null;
+            if (_sm.State == InteractionState.Idle && PuzzleActive && !overUi
+                && Physics.Raycast(Cam.ScreenPointToRay(pos), out var hit, 100f, Layers.PickMask))
+                now = hit.collider.GetComponent<PieceView>();
+            if (now == _hovered) return;
+            if (_hovered != null && _hovered != Held) GlowDriver.SetGlow(_hovered.Renderer, 0f);
+            _hovered = now;
+            if (_hovered != null) GlowDriver.SetGlow(_hovered.Renderer, 0.25f);
+        }
+
+        void UpdateDropGuide()
+        {
+            bool show = Held != null;
+            _dropLine.enabled = _dropRing.enabled = show;
+            if (!show) return;
+            var p = Held.transform.position;
+            float floor = 0f;
+            if (Physics.Raycast(p, Vector3.down, out var hit, 5f, Layers.RideMask)) floor = hit.point.y;
+            _dropLine.SetPosition(0, p);
+            _dropLine.SetPosition(1, new Vector3(p.x, floor + 0.002f, p.z));
+            float r = Mathf.Max(Footprint(Held) * 0.6f, 0.02f);
+            for (int i = 0; i < 33; i++)
+            {
+                float a = i / 32f * Mathf.PI * 2f;
+                _dropRing.SetPosition(i, new Vector3(p.x + Mathf.Cos(a) * r, floor + 0.003f, p.z + Mathf.Sin(a) * r));
+            }
+        }
+
+        Vector3[] Vertices(PieceView p)
+        {
+            if (!_vertexCache.TryGetValue(p, out var v))
+                _vertexCache[p] = v = p.GetComponent<MeshFilter>().sharedMesh.vertices;
+            return v;
+        }
+
+        float Footprint(PieceView p)
+        {
+            float r = 0f;
+            foreach (var v in Vertices(p)) r = Mathf.Max(r, new Vector2(v.x, v.z).magnitude);
+            return r;
+        }
+
+        public void StartGlide(Transform t, Vector3 toPos, Quaternion toRot, float duration, Action done)
+        {
+            _glides.RemoveAll(g => g.T == t);
+            _glides.Add(new Glide { T = t, FromPos = t.position, ToPos = toPos, FromRot = t.rotation, ToRot = toRot, Start = Time.time, Duration = duration, Done = done });
+        }
+
+        bool IsGliding(Transform t) => _glides.Exists(g => g.T == t);
+
+        void UpdateGlides()
+        {
+            for (int i = _glides.Count - 1; i >= 0; i--)
+            {
+                var g = _glides[i];
+                if (g.T == null) { _glides.RemoveAt(i); continue; }
+                float k = g.Duration > 0f ? Mathf.Clamp01((Time.time - g.Start) / g.Duration) : 1f;
+                float e = 1f - Mathf.Pow(1f - k, 3f); // ease-out cubic
+                g.T.SetPositionAndRotation(Vector3.LerpUnclamped(g.FromPos, g.ToPos, e), Quaternion.SlerpUnclamped(g.FromRot, g.ToRot, e));
+                if (k >= 1f)
+                {
+                    _glides.RemoveAt(i);
+                    g.Done?.Invoke();
+                }
+            }
+        }
+
+        LineRenderer MakeLine(string name, int points)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var lr = go.AddComponent<LineRenderer>();
+            lr.positionCount = points;
+            lr.widthMultiplier = 0.004f;
+            lr.useWorldSpace = true;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader != null) lr.sharedMaterial = new Material(shader);
+            lr.startColor = lr.endColor = new Color(1f, 0.85f, 0.55f, 0.8f);
+            lr.enabled = false;
+            return lr;
+        }
+    }
+}

@@ -47,6 +47,7 @@ namespace ScanJigsaw.Editor
             camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camGo.transform.position = new Vector3(0f, 1.9f, -2.6f);
             camGo.transform.LookAt(new Vector3(0f, 0.6f, 0f));
+            var rig = camGo.AddComponent<CameraRig>();
 
             // Warm key light with soft shadows; bias tuned for thin piece walls.
             var lightGo = new GameObject("Key Light");
@@ -94,7 +95,8 @@ namespace ScanJigsaw.Editor
             es.AddComponent<EventSystem>();
             es.AddComponent<InputSystemUIInputModule>();
 
-            new GameObject("Game");
+            var game = new GameObject("Game");
+            game.AddComponent<InteractionController>().Rig = rig;
 
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
