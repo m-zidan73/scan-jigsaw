@@ -1,0 +1,72 @@
+# Scan Jigsaw
+
+Turn any 3D scan into a 3D jigsaw puzzle. Import a GLB, glTF or OBJ scan (for example from a phone scanning app), choose 25, 50 or 100 pieces, and the game cuts the scan into interlocking pieces with round knobs and irregular, jagged borders. Then rebuild it on a stand.
+
+It's a PC prototype that runs in the Unity Editor (Play mode; no standalone build).
+
+## Run it
+
+1. Open the `unity/` folder in **Unity 6000.4.9f1** (URP).
+2. Open `Assets/ScanJigsaw/Scenes/Main.unity`.
+3. Press **Play**.
+4. Pick a bundled sample, or **Import scan…** to load your own file.
+
+If the scene is missing or out of date, use **Tools ▸ Scan Jigsaw ▸ Build Main Scene**.
+
+## Controls
+
+| Input | Nothing held | Holding a piece |
+|---|---|---|
+| Left-drag on a loose piece | pick it up and move it; release drops it | — |
+| Left-click on a loose piece | carry it: it follows the cursor until the next click | click again to drop it (or snap it, if close) |
+| Left-drag elsewhere | pan the camera | — |
+| Right-drag | orbit around the point you pressed on (a small dot marks it) | rotate the piece |
+| Q / E, R / F | — | turn the piece 15° (sideways / tilt) |
+| Scroll | glide toward the point under the cursor | same |
+| Home | frame the whole table | same |
+| Esc | — | drop the piece |
+| F9 (Editor only) | place all but the last 5 pieces | same |
+
+### Help with depth and placement
+
+- **Surface ride:** a held piece rides on whatever is under the cursor: the see-through ghost of the model, pieces already placed, or the table. A thin line and ring show where it would land.
+- **Ghost:** the ghost shows the whole shape on the stand, so you place pieces by pointing at the right spot. It can be turned off on the setup screen; it then stays invisible but still catches pieces.
+- **Two-step hint:** near its slot, the slot glows softly. Very close and roughly aligned, it glows brightly and pulls the piece in like a magnet. The piece then snaps home with a glowing outline and a ripple of light through the model.
+- **Clues:** four photos of the finished model, from the front, right, back and left, on cards you can drag around and click to enlarge.
+
+## How the cutter works
+
+1. **Seeds:** points spread evenly over the scan's surface, one per piece. Each separate part of the scan gets at least one.
+2. **Regions:** each piece grows from its seed across the surface (geodesic distance). Noise on the distances makes the borders wander instead of following straight lines.
+3. **Knobs:** every long border gets a round jigsaw knob, owned by one side and pushed into the other. A knob is never bigger than the region it pushes into.
+4. **Exact cut:** triangles are split exactly along the borders and knob outlines. The cut points are then smoothed along their edges, so neighbouring pieces share exactly the same border.
+5. **Thickness:** each surface patch becomes a solid piece: the scan on top, an inner surface pushed in along a smoothed direction, and a wall around every edge. Each piece shrinks slightly toward its pivot, which leaves a thin seam when assembled.
+
+It all runs in plain C# off the main thread. A ~150k-triangle scan cuts into 100 pieces in about 1–2 s.
+
+### Scan limits
+
+- **Formats:** `.glb`, `.gltf`, `.obj` (with `.mtl` and textures).
+- **Size:** up to **300,000 triangles**. Export larger scans at a lower detail.
+- **Clean-up:** loose scan debris under 1% of the surface is dropped.
+- **Scaling:** models are scaled to 1 m and placed on the stand.
+- **Orientation:** use the Rotate buttons if a scan comes in lying down.
+
+## Tests
+
+- EditMode: cutter, OBJ parser, loaders, camera maths, interaction state machine, snap thresholds, scatter layout and clue capture.
+- PlayMode: a smoke test that loads the scene, cuts 25, 50 and 100 pieces, snaps a piece, solves the puzzle and checks the win.
+
+```
+unity test "<path>\unity" --mode EditMode
+unity test "<path>\unity" --mode PlayMode
+```
+
+## Sample scans
+
+- "Gothic Statue" by Benny Weimer, [Poly Haven](https://polyhaven.com/a/gothic_statue), CC0.
+- "Marble Bust 01" by Rico Cilliers, [Poly Haven](https://polyhaven.com/a/marble_bust_01), CC0.
+
+## Credits
+
+Concept, feature design and decisions: Mohitur Rahman Zidan. Built with Claude Code.
