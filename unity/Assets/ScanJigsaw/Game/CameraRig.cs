@@ -1,0 +1,144 @@
+using UnityEngine;
+
+namespace ScanJigsaw.Game
+{
+    /// <summary>
+    /// Smoothed puzzle camera. It keeps a target pose (position, yaw, pitch) and glides the real
+    /// camera toward it, which gives zoom and orbit their "gliding" feel. Orbit turns the camera
+    /// around a chosen point without re-centring it, so the point under the cursor stays put.
+    /// Input arrives from <see cref="InteractionController"/>; this class only moves the camera.
+    /// </summary>
+    [RequireComponent(typeof(Camera))]
+    public sealed class CameraRig : MonoBehaviour
+    {
+        public float Sensitivity = 0.2f;
+        public bool InvertY;
+        public float Sharpness = 12f;
+        public float ZoomStep = 0.15f;
+        public float MinDistance = 0.15f;
+        public float MaxDistance = 8f;
+        public float MinPitch = 5f;
+        public float MaxPitch = 85f;
+        public float MinHeight = 0.05f;
+
+        /// <summary>Small marker shown at the orbit centre while orbiting.</summary>
+        public Transform PivotMarker;
+
+        Camera _cam;
+        Vector3 _targetPos;
+        float _targetYaw, _targetPitch;
+        float _yaw, _pitch;
+        Vector3 _pivot;
+        float _panDepth = 2f;
+        bool _orbiting;
+
+        public Camera Camera => _cam != null ? _cam : (_cam = GetComponent<Camera>());
+        public Vector3 Pivot => _pivot;
+
+        void Awake()
+        {
+            _cam = GetComponent<Camera>();
+            _cam.nearClipPlane = 0.01f;
+            SyncToTransform();
+            if (PivotMarker == null) PivotMarker = CreateMarker();
+            PivotMarker.gameObject.SetActive(false);
+        }
+
+        /// <summary>Adopts the camera's current transform as the target pose (no jump).</summary>
+        public void SyncToTransform()
+        {
+            var e = transform.eulerAngles;
+            _yaw = _targetYaw = e.y;
+            _pitch = _targetPitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), MinPitch, MaxPitch);
+            _targetPos = transform.position;
+        }
+
+        public void BeginOrbit(Vector3 pivot)
+        {
+            _pivot = pivot;
+            _orbiting = true;
+            PivotMarker.position = pivot;
+            float d = Vector3.Distance(_targetPos, pivot);
+            PivotMarker.localScale = Vector3.one * Mathf.Clamp(d * 0.012f, 0.004f, 0.05f);
+            PivotMarker.gameObject.SetActive(true);
+        }
+
+        public void EndOrbit()
+        {
+            _orbiting = false;
+            PivotMarker.gameObject.SetActive(false);
+        }
+
+        public void Orbit(Vector2 mouseDelta)
+        {
+            float newYaw = _targetYaw + mouseDelta.x * Sensitivity;
+            float newPitch = Mathf.Clamp(_targetPitch - mouseDelta.y * Sensitivity * (InvertY ? -1f : 1f), MinPitch, MaxPitch);
+            _targetPos = CameraMath.OrbitAround(_targetPos, _targetYaw, _targetPitch, _pivot, newYaw, newPitch);
+            _targetYaw = newYaw;
+            _targetPitch = newPitch;
+            ClampHeight();
+        }
+
+        /// <summary>Starts a pan that keeps the grabbed point (at this camera distance) under the cursor.</summary>
+        public void BeginPan(float depth) => _panDepth = Mathf.Max(depth, 0.05f);
+
+        public void Pan(Vector2 mouseDelta)
+        {
+            var rotation = Quaternion.Euler(_targetPitch, _targetYaw, 0f);
+            _targetPos = CameraMath.Pan(_targetPos, rotation, mouseDelta, _panDepth, Camera.fieldOfView, Camera.pixelHeight);
+            ClampHeight();
+        }
+
+        public void ZoomAt(Vector3 point, float scrollSign)
+        {
+            _targetPos = CameraMath.ZoomToward(_targetPos, point, scrollSign, ZoomStep, MinDistance, MaxDistance);
+            ClampHeight();
+        }
+
+        /// <summary>Points the camera at the bounds from the current direction, far enough to fit them.</summary>
+        public void Frame(Bounds b)
+        {
+            var rotation = Quaternion.Euler(_targetPitch, _targetYaw, 0f);
+            float radius = b.extents.magnitude;
+            float distance = radius / Mathf.Sin(Camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            _targetPos = b.center - rotation * Vector3.forward * Mathf.Min(distance, MaxDistance);
+            ClampHeight();
+        }
+
+        void ClampHeight()
+        {
+            if (_targetPos.y < MinHeight) _targetPos.y = MinHeight;
+        }
+
+        void LateUpdate()
+        {
+            float dt = Time.unscaledDeltaTime;
+            _yaw = CameraMath.DampAngle(_yaw, _targetYaw, Sharpness, dt);
+            _pitch = CameraMath.DampAngle(_pitch, _targetPitch, Sharpness, dt);
+            var pos = CameraMath.Damp(transform.position, _targetPos, Sharpness, dt);
+            transform.SetPositionAndRotation(pos, Quaternion.Euler(_pitch, _yaw, 0f));
+            if (_orbiting)
+            {
+                float d = Vector3.Distance(pos, _pivot);
+                PivotMarker.localScale = Vector3.one * Mathf.Clamp(d * 0.012f, 0.004f, 0.05f);
+            }
+        }
+
+        static Transform CreateMarker()
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "Orbit Pivot";
+            Object.Destroy(go.GetComponent<Collider>());
+            var shader = Shader.Find("ScanJigsaw/Piece");
+            if (shader != null)
+            {
+                var m = new Material(shader);
+                m.SetColor("_BaseColor", new Color(1f, 0.85f, 0.5f));
+                m.SetFloat("_Glow", 1.5f);
+                go.GetComponent<MeshRenderer>().sharedMaterial = m;
+            }
+            go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go.transform;
+        }
+    }
+}

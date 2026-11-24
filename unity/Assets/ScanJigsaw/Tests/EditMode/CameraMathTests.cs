@@ -6,6 +6,65 @@ namespace ScanJigsaw.Tests
 {
     public class CameraMathTests
     {
+        [Test]
+        public void ZoomToward_InMovesFifteenPercent()
+        {
+            var p = CameraMath.ZoomToward(new Vector3(0f, 0f, -10f), Vector3.zero, 1f, 0.15f, 0.15f, 50f);
+            Assert.AreEqual(-8.5f, p.z, 1e-4f);
+        }
+
+        [Test]
+        public void ZoomToward_ClampsAtMinDistance()
+        {
+            var p = CameraMath.ZoomToward(new Vector3(0f, 0f, -0.16f), Vector3.zero, 1f, 0.15f, 0.15f, 50f);
+            Assert.AreEqual(0.15f, p.magnitude, 1e-4f);
+        }
+
+        [Test]
+        public void ZoomToward_OutMovesAway_AndUndoesIn()
+        {
+            var start = new Vector3(1f, 2f, -10f);
+            var target = new Vector3(0.5f, 0.5f, 0f);
+            var outward = CameraMath.ZoomToward(start, target, -1f, 0.15f, 0.15f, 50f);
+            Assert.Greater((outward - target).magnitude, (start - target).magnitude);
+            var back = CameraMath.ZoomToward(outward, target, 1f, 0.15f, 0.15f, 50f);
+            Assert.AreEqual(0f, (back - start).magnitude, 1e-4f);
+        }
+
+        [Test]
+        public void Damp_ConvergesAndIsFrameRateIndependent()
+        {
+            var target = new Vector3(1f, 0f, 0f);
+            var one = CameraMath.Damp(Vector3.zero, target, 12f, 0.1f);
+            var ten = Vector3.zero;
+            for (int i = 0; i < 10; i++) ten = CameraMath.Damp(ten, target, 12f, 0.01f);
+            Assert.AreEqual(one.x, ten.x, 1e-3f);
+            Assert.Greater(one.x, 0.6f);
+            Assert.Less(one.x, 1f);
+        }
+
+        [Test]
+        public void ChoosePivot_FallbackOrder()
+        {
+            var hit = new Vector3(1, 0, 0); var model = new Vector3(2, 0, 0); var piece = new Vector3(3, 0, 0); var prev = new Vector3(4, 0, 0);
+            Assert.AreEqual(hit, CameraMath.ChoosePivot(true, hit, true, model, true, piece, prev));
+            Assert.AreEqual(model, CameraMath.ChoosePivot(false, hit, true, model, true, piece, prev));
+            Assert.AreEqual(piece, CameraMath.ChoosePivot(false, hit, false, model, true, piece, prev));
+            Assert.AreEqual(prev, CameraMath.ChoosePivot(false, hit, false, model, false, piece, prev));
+        }
+
+        [Test]
+        public void OrbitAround_KeepsPivotAtSameViewDirection()
+        {
+            var cam = new Vector3(0.3f, 1.5f, -2f);
+            float yaw = 10f, pitch = 25f;
+            var pivot = new Vector3(0.4f, 0.6f, 0.2f); // not on the view axis
+            var localBefore = Quaternion.Inverse(Quaternion.Euler(pitch, yaw, 0f)) * (pivot - cam);
+            var moved = CameraMath.OrbitAround(cam, yaw, pitch, pivot, yaw + 40f, pitch + 15f);
+            var localAfter = Quaternion.Inverse(Quaternion.Euler(pitch + 15f, yaw + 40f, 0f)) * (pivot - moved);
+            Assert.AreEqual(0f, (localAfter - localBefore).magnitude, 1e-4f);
+        }
+
         const float Tolerance = 1e-5f;
 
         [Test]
