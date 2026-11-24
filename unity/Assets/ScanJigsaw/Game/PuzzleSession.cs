@@ -50,6 +50,7 @@ namespace ScanJigsaw.Game
             p.Placed = true;
             p.transform.SetPositionAndRotation(p.SlotPosition, p.SlotRotation);
             p.gameObject.layer = Layers.Placed;
+            ScanJigsaw.FX.GlowDriver.SetPlaced(p.Renderer, true);
             if (p.GhostRenderer != null) p.GhostRenderer.gameObject.SetActive(false);
             PlacedCount++;
             PiecePlaced?.Invoke(p, contactPoint);

@@ -265,6 +265,12 @@ namespace ScanJigsaw.Game
             return true;
         }
 
+        /// <summary>Lets go of the held piece right now (the snap system calls this at the lock distance).</summary>
+        public void DropHeld()
+        {
+            if (_sm.IsHolding) Transition(_sm.Escape());
+        }
+
         public void FrameAll()
         {
             if (Session == null) return;

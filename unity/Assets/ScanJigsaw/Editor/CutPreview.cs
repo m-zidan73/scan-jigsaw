@@ -135,6 +135,51 @@ namespace ScanJigsaw.Editor
             ShootCamera(cam, "scene_partial.png");
         }
 
+        /// <summary>Renders the snap sequence: near, very close, then the ripple at three moments.</summary>
+        public static void RenderSnapFrames() => RunAsync(RenderSnapFramesAsync);
+
+        static async Task RenderSnapFramesAsync()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
+            var fx = SceneBuilder.EnsureFxMaterials();
+            var model = await ScanLoader.LoadAsync(ScanLibrary.ListSamples()[1], fx.PieceShader);
+            var cut = PuzzleCutter.Cut(model.Mesh, new CutSettings { PieceCount = 25, Seed = 1 }, null);
+            var standTop = GameObject.Find("Stand Top").transform;
+            var session = ScanJigsaw.Game.PuzzleBuilder.Build(model, cut, null, standTop, SceneBuilder.StandRadius, fx, 1);
+            for (int i = 0; i < 12; i++) session.MarkPlaced(session.Pieces[i], session.Pieces[i].SlotPosition);
+            var p = session.Pieces[12];
+            var outward = (p.SlotPosition - session.ModelBounds.center);
+            outward.y = 0f;
+            outward = outward.sqrMagnitude > 1e-6f ? outward.normalized : Vector3.back;
+
+            var cam = Camera.main;
+            cam.transform.position = p.SlotPosition + outward * 0.9f + Vector3.up * 0.35f;
+            cam.transform.LookAt(p.SlotPosition);
+
+            p.transform.SetPositionAndRotation(p.SlotPosition + outward * p.Radius * 1.1f, Quaternion.Euler(0f, 20f, 0f));
+            ScanJigsaw.Game.SlotHighlighter.Set(p, ScanJigsaw.Game.SnapLevel.Near);
+            ShootCamera(cam, "snap_1_near.png");
+
+            p.transform.SetPositionAndRotation(p.SlotPosition + outward * p.Radius * 0.4f, Quaternion.Euler(0f, 8f, 0f));
+            ScanJigsaw.Game.SlotHighlighter.Set(p, ScanJigsaw.Game.SnapLevel.VeryClose);
+            ShootCamera(cam, "snap_2_veryclose.png");
+
+            ScanJigsaw.Game.SlotHighlighter.Set(p, ScanJigsaw.Game.SnapLevel.None);
+            session.MarkPlaced(p, p.SlotPosition);
+            var outline = new GameObject("Outline");
+            outline.transform.SetParent(p.transform, false);
+            outline.AddComponent<MeshFilter>().sharedMesh = p.GetComponent<MeshFilter>().sharedMesh;
+            outline.AddComponent<MeshRenderer>().sharedMaterial = fx.Outline;
+            float[] ages = { 0.1f, 0.3f, 0.6f };
+            for (int i = 0; i < ages.Length; i++)
+            {
+                ScanJigsaw.FX.RippleDriver.SetFrozen(p.SlotPosition, ages[i]);
+                fx.Outline.SetFloat("_Fade", 1f - ages[i] / 0.6f * 0.8f);
+                ShootCamera(cam, $"snap_{3 + i}_ripple_{ages[i]:0.0}s.png");
+            }
+            fx.Outline.SetFloat("_Fade", 1f);
+        }
+
         public static void ShootCamera(Camera cam, string file, int width = 1280, int height = 720)
         {
             var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };

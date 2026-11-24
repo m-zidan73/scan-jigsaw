@@ -49,12 +49,16 @@ namespace ScanJigsaw.FX
             var block = new MaterialPropertyBlock();
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
-                // Quick rise, slow fade.
+                // Quick rise, slow fade. The piece's own rim glow pulses with the hull, so the
+                // flash still reads where neighbouring pieces hide the outline.
                 float k = t / seconds;
-                block.SetFloat(FadeId, k < 0.15f ? k / 0.15f : 1f - (k - 0.15f) / 0.85f);
+                float fade = k < 0.15f ? k / 0.15f : 1f - (k - 0.15f) / 0.85f;
+                block.SetFloat(FadeId, fade);
                 mr.SetPropertyBlock(block);
+                SetGlow(r, 2.5f * fade);
                 yield return null;
             }
+            SetGlow(r, 0f);
             Object.Destroy(go);
         }
     }

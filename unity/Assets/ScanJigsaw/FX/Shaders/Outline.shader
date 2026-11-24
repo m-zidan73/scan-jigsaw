@@ -5,7 +5,7 @@ Shader "ScanJigsaw/Outline"
     Properties
     {
         [HDR] _OutlineColor ("Outline Color", Color) = (2.4, 1.7, 0.6, 1)
-        _Width ("Width", Float) = 0.006
+        _Width ("Width", Float) = 0.01
         _Fade ("Fade", Range(0, 1)) = 1
     }
 

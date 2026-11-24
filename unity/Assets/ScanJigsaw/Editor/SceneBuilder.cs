@@ -96,7 +96,12 @@ namespace ScanJigsaw.Editor
             es.AddComponent<InputSystemUIInputModule>();
 
             var game = new GameObject("Game");
-            game.AddComponent<InteractionController>().Rig = rig;
+            var interaction = game.AddComponent<InteractionController>();
+            interaction.Rig = rig;
+            var snap = game.AddComponent<SnapController>();
+            snap.Interaction = interaction;
+            snap.OutlineMaterial = fx.Outline;
+            game.AddComponent<RippleDriver>();
 
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
