@@ -1,0 +1,6 @@
+{
+    "name": "ScanJigsaw.Game",
+    "rootNamespace": "ScanJigsaw.Game",
+    "references": ["ScanJigsaw.Core", "Unity.InputSystem"],
+    "autoReferenced": true
+}

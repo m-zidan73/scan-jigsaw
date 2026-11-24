@@ -1,0 +1,6 @@
+{
+    "name": "ScanJigsaw.Core",
+    "rootNamespace": "ScanJigsaw.Core",
+    "references": [],
+    "autoReferenced": true
+}
