@@ -22,3 +22,6 @@ unity/*.csproj
 unity/*.sln
 unity/*.slnx
 unity/.utmp/
+
+# Batch-mode preview renders
+.preview/

@@ -100,8 +100,12 @@ namespace ScanJigsaw.Core
         public static MeshData Subdivide(MeshData m)
         {
             var r = new MeshData { SubmeshCount = m.SubmeshCount };
+            int expected = m.Positions.Count + m.TriangleCount * 2;
+            r.Positions.Capacity = expected; r.Normals.Capacity = expected;
+            if (m.HasUvs) r.Uvs.Capacity = expected;
+            r.Triangles.Capacity = m.Triangles.Count * 4; r.TriangleSubmesh.Capacity = m.TriangleCount * 4;
             for (int i = 0; i < m.Positions.Count; i++) r.CopyVertexFrom(m, i);
-            var cache = new Dictionary<long, int>();
+            var cache = new Dictionary<long, int>(m.TriangleCount * 2, EdgeIdComparer.Instance);
             int Mid(int a, int b)
             {
                 long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
@@ -112,7 +116,10 @@ namespace ScanJigsaw.Core
             {
                 int a = m.Triangles[t * 3], b = m.Triangles[t * 3 + 1], c = m.Triangles[t * 3 + 2];
                 int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
-                r.Triangles.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                r.Triangles.Add(a); r.Triangles.Add(ab); r.Triangles.Add(ca);
+                r.Triangles.Add(b); r.Triangles.Add(bc); r.Triangles.Add(ab);
+                r.Triangles.Add(c); r.Triangles.Add(ca); r.Triangles.Add(bc);
+                r.Triangles.Add(ab); r.Triangles.Add(bc); r.Triangles.Add(ca);
                 int s = m.TriangleSubmesh[t];
                 for (int k = 0; k < 4; k++) r.TriangleSubmesh.Add(s);
             }

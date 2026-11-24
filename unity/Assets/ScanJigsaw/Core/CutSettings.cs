@@ -18,15 +18,19 @@ namespace ScanJigsaw.Core
         public float MinFragmentFraction = 0.15f;
 
         /// <summary>Piece thickness as a fraction of the model size (1 m).</summary>
-        public float ThicknessFraction = 0.025f;
+        public float ThicknessFraction = 0.015f;
 
-        /// <summary>Half-gap between assembled pieces, in metres.</summary>
-        public float SeamWidth = 0.004f;
+        /// <summary>Each piece shrinks by this much at its edge (metres), leaving a thin seam between neighbours.</summary>
+        public float SeamWidth = 0.0025f;
 
-        /// <summary>Chamfer size on the top edge, in metres.</summary>
-        public float BevelWidth = 0.006f;
 
-        /// <summary>The mesh is subdivided until it has at least this many triangles per piece.</summary>
-        public const int MinTrianglesPerPiece = 60;
+        /// <summary>The mesh is subdivided toward this many triangles per piece, so knob curves stay smooth.</summary>
+        public const int MinTrianglesPerPiece = 3000;
+
+        /// <summary>Subdivision stops before the mesh would pass this many triangles.</summary>
+        public const int MaxSubdividedTriangles = 400_000;
+
+        /// <summary>Thickness is also capped at this fraction of the piece radius.</summary>
+        public const float MaxThicknessOfRadius = 0.2f;
     }
 }

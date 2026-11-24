@@ -43,6 +43,8 @@ namespace ScanJigsaw.Core
 
         public int FinalLabel(int welded) => _final[welded];
 
+        public Vector3 Position(int welded) => _g.Positions[welded];
+
         /// <summary>
         /// The cut point on the welded edge (a, b), and its parameter measured from a.
         /// The position is always computed in the same direction, so both neighbours get

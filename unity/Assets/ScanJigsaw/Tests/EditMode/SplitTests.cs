@@ -17,7 +17,7 @@ namespace ScanJigsaw.Tests
             public List<Patch> Patches;
         }
 
-        static Run Cut(MeshData m, int pieces, int seed, bool merge = false)
+        static Run Cut(MeshData m, int pieces, int seed, bool merge = false, int smoothing = SurfaceSplitter.SmoothingIterations)
         {
             var s = new CutSettings { PieceCount = pieces, Seed = seed };
             var weld = MeshOps.Weld(m, 1e-5f);
@@ -28,7 +28,7 @@ namespace ScanJigsaw.Tests
             var labels = RegionGrower.Grow(g, seeds, noise, s.NoiseAmplitude, out var dist);
             var knobs = KnobPlanner.Plan(g, labels, s, rng);
             var field = new LabelField(g, labels, dist, knobs, noise, s.NoiseAmplitude, pieces);
-            var patches = SurfaceSplitter.Split(m, weld, field, pieces);
+            var patches = SurfaceSplitter.Split(m, weld, field, pieces, smoothing);
             if (merge) patches = FragmentMerger.Merge(patches, s.MinFragmentFraction);
             return new Run { Mesh = m, Graph = g, Labels = labels, Knobs = knobs, Patches = patches };
         }
@@ -130,6 +130,48 @@ namespace ScanJigsaw.Tests
                 }
             }
             Assert.Greater(checkedCount, 1000);
+        }
+
+        /// <summary>Fraction of border vertices where the border turns by more than <paramref name="degrees"/>.</summary>
+        static float SharpTurnFraction(Run r, float degrees)
+        {
+            int sharp = 0, total = 0;
+            foreach (var p in r.Patches)
+            {
+                var next = new Dictionary<Vector3, List<Vector3>>();
+                foreach (var (a, b) in BoundaryEdges(p.Mesh))
+                {
+                    if (!next.TryGetValue(a, out var la)) next[a] = la = new List<Vector3>();
+                    if (!next.TryGetValue(b, out var lb)) next[b] = lb = new List<Vector3>();
+                    la.Add(b); lb.Add(a);
+                }
+                foreach (var kv in next)
+                {
+                    if (kv.Value.Count != 2) continue;
+                    var d1 = (kv.Key - kv.Value[0]).normalized;
+                    var d2 = (kv.Value[1] - kv.Key).normalized;
+                    total++;
+                    if (Vector3.Angle(d1, d2) > degrees) sharp++;
+                }
+            }
+            return total > 0 ? (float)sharp / total : 0f;
+        }
+
+        [Test]
+        public void Split_BordersHaveFewSharpTurns()
+        {
+            var r = Cut(MeshOps.Subdivide(MeshOps.Subdivide(TestMeshes.Icosphere(5))), 25, 18);
+            float sharp = SharpTurnFraction(r, 60f);
+            Assert.Less(sharp, 0.05f, $"{sharp:P1} of border vertices turn more than 60°");
+        }
+
+        [Test]
+        public void Split_SmoothingShortensTheBorders()
+        {
+            float BorderLength(Run r) => r.Patches.Sum(p => BoundaryEdges(p.Mesh).Sum(e => (e.Item1 - e.Item2).magnitude));
+            float raw = BorderLength(Cut(TestMeshes.Icosphere(5), 25, 17, smoothing: 0));
+            float smooth = BorderLength(Cut(TestMeshes.Icosphere(5), 25, 17));
+            Assert.Less(smooth, raw * 0.95f);
         }
 
         [Test]

@@ -2,5 +2,6 @@
     "name": "ScanJigsaw.Core",
     "rootNamespace": "ScanJigsaw.Core",
     "references": [],
-    "autoReferenced": true
+    "autoReferenced": true,
+    "allowUnsafeCode": true
 }

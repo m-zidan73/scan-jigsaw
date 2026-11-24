@@ -56,6 +56,24 @@ namespace ScanJigsaw.Tests
             return m;
         }
 
+        /// <summary>
+        /// Icosphere with bumps (about 2 cm high, 10 cm apart) that curve more tightly than a
+        /// piece is thick, like hair or folds on a real scan.
+        /// </summary>
+        public static MeshData BumpySphere(int subdivisions)
+        {
+            var m = Icosphere(subdivisions);
+            for (int i = 0; i < m.Positions.Count; i++)
+            {
+                var n = m.Normals[i];
+                float bump = 0.02f * Mathf.Sin(n.x * 30f) * Mathf.Sin(n.y * 30f) * Mathf.Sin(n.z * 30f);
+                m.Positions[i] = n * (0.5f + bump);
+            }
+            m.Normals.Clear();
+            MeshOps.RecalculateNormalsIfMissing(m);
+            return m;
+        }
+
         /// <summary>Top half (triangle centroid y ≥ 0) of an icosphere: an open surface with one hole.</summary>
         public static MeshData OpenHemisphere(int subdivisions)
         {

@@ -17,7 +17,7 @@ namespace ScanJigsaw.Core
         public static List<Patch> Merge(List<Patch> patches, float minFragmentFraction)
         {
             // Border edge -> patches that have it.
-            var edgeOwners = new Dictionary<(Vector3, Vector3), List<int>>();
+            var edgeOwners = new Dictionary<EdgeKey, List<int>>();
             for (int p = 0; p < patches.Count; p++)
                 foreach (var e in BoundaryEdges(patches[p].Mesh, null))
                 {
@@ -72,7 +72,7 @@ namespace ScanJigsaw.Core
             var parent = new int[n];
             for (int i = 0; i < n; i++) parent[i] = i;
             int Find(int x) { while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
-            var firstTriAt = new Dictionary<Vector3, int>();
+            var firstTriAt = new Dictionary<Vector3, int>(m.Positions.Count, PositionComparer.Instance);
             for (int t = 0; t < n; t++)
                 for (int k = 0; k < 3; k++)
                 {
@@ -91,7 +91,7 @@ namespace ScanJigsaw.Core
             return result;
         }
 
-        static int BestNeighbour(MeshData m, List<int> tris, int self, Dictionary<(Vector3, Vector3), List<int>> edgeOwners)
+        static int BestNeighbour(MeshData m, List<int> tris, int self, Dictionary<EdgeKey, List<int>> edgeOwners)
         {
             var shared = new Dictionary<int, float>();
             foreach (var e in BoundaryEdges(m, tris))
@@ -101,7 +101,7 @@ namespace ScanJigsaw.Core
                 {
                     if (o == self) continue;
                     shared.TryGetValue(o, out float len);
-                    shared[o] = len + (e.Item1 - e.Item2).magnitude;
+                    shared[o] = len + e.Length;
                 }
             }
             int best = -1;
@@ -112,30 +112,26 @@ namespace ScanJigsaw.Core
         }
 
         /// <summary>Edges used by one triangle only (within <paramref name="subset"/>, or the whole mesh when null).</summary>
-        public static List<(Vector3, Vector3)> BoundaryEdges(MeshData m, List<int> subset)
+        public static List<EdgeKey> BoundaryEdges(MeshData m, List<int> subset)
         {
-            var count = new Dictionary<(Vector3, Vector3), int>();
+            var count = new Dictionary<EdgeKey, int>();
             void Visit(int t)
             {
                 for (int k = 0; k < 3; k++)
                 {
-                    var key = EdgeKey(m.Positions[m.Triangles[t * 3 + k]], m.Positions[m.Triangles[t * 3 + (k + 1) % 3]]);
+                    var key = Edge(m.Positions[m.Triangles[t * 3 + k]], m.Positions[m.Triangles[t * 3 + (k + 1) % 3]]);
                     count.TryGetValue(key, out int c);
                     count[key] = c + 1;
                 }
             }
             if (subset == null) for (int t = 0; t < m.TriangleCount; t++) Visit(t);
             else foreach (int t in subset) Visit(t);
-            var result = new List<(Vector3, Vector3)>();
+            var result = new List<EdgeKey>();
             foreach (var kv in count) if (kv.Value == 1) result.Add(kv.Key);
             return result;
         }
 
-        public static (Vector3, Vector3) EdgeKey(Vector3 a, Vector3 b)
-        {
-            bool less = a.x < b.x || (a.x == b.x && (a.y < b.y || (a.y == b.y && a.z < b.z)));
-            return less ? (a, b) : (b, a);
-        }
+        public static EdgeKey Edge(Vector3 a, Vector3 b) => new EdgeKey(a, b);
 
         static void Append(MeshData into, MeshData src, List<int> tris)
         {
