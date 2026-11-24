@@ -52,6 +52,21 @@ namespace ScanJigsaw.Core
             return Positions.Count - 1;
         }
 
+        /// <summary>Appends a vertex with the averaged attributes of three vertices of <paramref name="src"/>.</summary>
+        public int CenterVertexFrom(MeshData src, int a, int b, int c)
+        {
+            const float third = 1f / 3f;
+            Positions.Add((src.Positions[a] + src.Positions[b] + src.Positions[c]) * third);
+            Normals.Add((src.Normals[a] + src.Normals[b] + src.Normals[c]).normalized);
+            if (src.HasUvs) Uvs.Add((src.Uvs[a] + src.Uvs[b] + src.Uvs[c]) * third);
+            if (src.HasColors)
+            {
+                Color ca = src.Colors[a], cb = src.Colors[b], cc = src.Colors[c];
+                Colors.Add((Color32)((ca + cb + cc) * third));
+            }
+            return Positions.Count - 1;
+        }
+
         /// <summary>Appends a vertex interpolated between two vertices of <paramref name="src"/>.</summary>
         public int LerpVertexFrom(MeshData src, int a, int b, float t)
         {

@@ -12,8 +12,23 @@ namespace ScanJigsaw.Core
     {
         public static int[] Grow(MeshGraph g, int[] seeds, NoiseField noise, float amplitude)
         {
+            return Grow(g, seeds, noise, amplitude, out _);
+        }
+
+        /// <summary>The noisy edge length the regions grow along; the cutter reuses it to place cut points.</summary>
+        public static float EdgeWeight(Vector3 a, Vector3 b, NoiseField noise, float amplitude)
+        {
+            float len = (a - b).magnitude;
+            float w = len * (1f + amplitude * noise.Sample((a + b) * 0.5f));
+            return w < 0.05f * len ? 0.05f * len : w;
+        }
+
+        /// <summary>Also returns each vertex's noisy geodesic distance to its own seed.</summary>
+        public static int[] Grow(MeshGraph g, int[] seeds, NoiseField noise, float amplitude, out float[] distances)
+        {
             int n = g.VertexCount;
             var dist = new float[n];
+            distances = dist;
             var label = new int[n];
             for (int i = 0; i < n; i++) { dist[i] = float.MaxValue; label[i] = -1; }
 
@@ -32,11 +47,7 @@ namespace ScanJigsaw.Core
                 var pv = g.Positions[v];
                 foreach (int u in g.Neighbors[v])
                 {
-                    var pu = g.Positions[u];
-                    float len = (pu - pv).magnitude;
-                    float w = len * (1f + amplitude * noise.Sample((pu + pv) * 0.5f));
-                    if (w < 0.05f * len) w = 0.05f * len;
-                    float nd = d + w;
+                    float nd = d + EdgeWeight(pv, g.Positions[u], noise, amplitude);
                     if (nd < dist[u])
                     {
                         dist[u] = nd;
