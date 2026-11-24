@@ -1,0 +1,6 @@
+{
+    "name": "ScanJigsaw.Import",
+    "rootNamespace": "ScanJigsaw.Import",
+    "references": ["ScanJigsaw.Core", "glTFast"],
+    "autoReferenced": true
+}
