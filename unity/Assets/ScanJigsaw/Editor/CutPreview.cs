@@ -116,6 +116,45 @@ namespace ScanJigsaw.Editor
             }
         }
 
+        /// <summary>Opens Main.unity, builds a 25-piece puzzle and renders the scene camera's view.</summary>
+        public static void RenderScene() => RunAsync(RenderSceneAsync);
+
+        static async Task RenderSceneAsync()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
+            var fx = SceneBuilder.EnsureFxMaterials();
+            var model = await ScanLoader.LoadAsync(ScanLibrary.ListSamples()[1], fx.PieceShader);
+            var cut = PuzzleCutter.Cut(model.Mesh, new CutSettings { PieceCount = 25, Seed = 1 }, null);
+            var standTop = GameObject.Find("Stand Top").transform;
+            var session = ScanJigsaw.Game.PuzzleBuilder.Build(model, cut, null, standTop, SceneBuilder.StandRadius, fx, 1);
+            var cam = Camera.main;
+            ShootCamera(cam, "scene_overview.png");
+            for (int i = 0; i < 10; i++) session.MarkPlaced(session.Pieces[i], session.Pieces[i].SlotPosition);
+            cam.transform.position = new Vector3(0.9f, 1.3f, -1.3f);
+            cam.transform.LookAt(new Vector3(0f, 0.75f, 0f));
+            ShootCamera(cam, "scene_partial.png");
+        }
+
+        public static void ShootCamera(Camera cam, string file, int width = 1280, int height = 720)
+        {
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            var prevTarget = cam.targetTexture;
+            cam.targetTexture = rt;
+            cam.Render(); // warm-up: the first batch-mode frame can bind stale material data
+            cam.Render();
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            cam.targetTexture = prevTarget;
+            File.WriteAllBytes(Path.Combine(OutDir, file), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            Object.DestroyImmediate(rt);
+            Debug.Log("[Preview] wrote " + file);
+        }
+
         public static List<GameObject> BuildPieces(CutResult cut, Material[] scanMaterials, Material card, Transform parent)
         {
             var list = new List<GameObject>();

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 888beac8be9e2fa4aa6aeb2155b996e8, type: 3}
+  m_Name: FxMaterials
+  m_EditorClassIdentifier: ScanJigsaw.FX::ScanJigsaw.FX.FxMaterials
+  PieceShader: {fileID: 4800000, guid: e7d431a7edbe80b46a72b77b630ea3e7, type: 3}
+  Card: {fileID: 2100000, guid: 4cd41d2a54b9d654497667e4d51a30b4, type: 2}
+  Ghost: {fileID: 2100000, guid: 26edd309cc959f541ac47bf8aa870807, type: 2}
+  Outline: {fileID: 2100000, guid: 6284dc62396fd34468bf0bc69783dfa1, type: 2}

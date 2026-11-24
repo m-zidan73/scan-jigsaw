@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using ScanJigsaw.Core;
+using ScanJigsaw.FX;
+using ScanJigsaw.Import;
+using UnityEngine;
+
+namespace ScanJigsaw.Game
+{
+    /// <summary>Turns a cut scan into scene objects: pieces, their slot ghosts and the session.</summary>
+    public static class PuzzleBuilder
+    {
+        /// <param name="standTop">The point the model's base sits on.</param>
+        /// <param name="scatter">Lay the pieces out on the table (false keeps them assembled, for previews).</param>
+        public static PuzzleSession Build(ScanModel scan, CutResult cut, Transform parent, Transform standTop, float standRadius,
+            FxMaterials fx, int seed, bool scatter = true)
+        {
+            var root = new GameObject("Puzzle");
+            root.transform.SetParent(parent, false);
+            var session = root.AddComponent<PuzzleSession>();
+            session.StandTop = standTop;
+            session.StandRadius = standRadius;
+            session.GhostMaterial = fx.Ghost;
+            var ghostRoot = new GameObject("Ghost").transform;
+            ghostRoot.SetParent(root.transform, false);
+
+            var materials = new Material[scan.Materials.Length + 1];
+            scan.Materials.CopyTo(materials, 0);
+            materials[materials.Length - 1] = fx.Card;
+
+            var bounds = new Bounds(standTop.position, Vector3.zero);
+            foreach (var pm in cut.Pieces)
+            {
+                var mesh = pm.Mesh.ToMesh("piece " + pm.Id);
+                var slot = standTop.position + pm.Centroid;
+
+                var go = new GameObject("Piece " + pm.Id) { layer = Layers.Loose };
+                go.transform.SetParent(root.transform, false);
+                go.transform.SetPositionAndRotation(slot, Quaternion.identity);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = materials;
+                var collider = go.AddComponent<MeshCollider>();
+                collider.sharedMesh = mesh;
+
+                var ghost = new GameObject("Ghost " + pm.Id) { layer = Layers.Ghost };
+                ghost.transform.SetParent(ghostRoot, false);
+                ghost.transform.SetPositionAndRotation(slot, Quaternion.identity);
+                var ghostMesh = SingleSubmesh(mesh);
+                ghost.AddComponent<MeshFilter>().sharedMesh = ghostMesh;
+                var ghostRenderer = ghost.AddComponent<MeshRenderer>();
+                ghostRenderer.sharedMaterial = fx.Ghost;
+                ghostRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                ghostRenderer.receiveShadows = false;
+                var ghostCollider = ghost.AddComponent<MeshCollider>();
+                ghostCollider.sharedMesh = ghostMesh;
+
+                var view = go.AddComponent<PieceView>();
+                view.Id = pm.Id;
+                view.SlotPosition = slot;
+                view.SlotRotation = Quaternion.identity;
+                view.Radius = pm.Radius;
+                view.Renderer = renderer;
+                view.Collider = collider;
+                view.GhostRenderer = ghostRenderer;
+                view.GhostCollider = ghostCollider;
+                session.PieceList.Add(view);
+                bounds.Encapsulate(renderer.bounds);
+            }
+            session.ModelBounds = bounds;
+            session.GhostVisible = true;
+
+            if (scatter) Scatter(session, seed);
+            return session;
+        }
+
+        /// <summary>Lays every loose piece on the table around the stand, with a random spin about the vertical.</summary>
+        public static void Scatter(PuzzleSession session, int seed)
+        {
+            var loose = new List<PieceView>();
+            foreach (var p in session.Pieces) if (!p.Placed) loose.Add(p);
+            var radii = new List<float>(loose.Count);
+            foreach (var p in loose) radii.Add(FootprintRadius(p));
+            var spots = ScatterLayout.Positions(radii, session.StandRadius, seed);
+            var rng = new System.Random(seed * 7919 + 1);
+            for (int i = 0; i < loose.Count; i++)
+            {
+                var yaw = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+                var (pos, rot) = RestingPose(loose[i], new Vector3(spots[i].x, 0f, spots[i].y), yaw * loose[i].SlotRotation);
+                loose[i].transform.SetPositionAndRotation(pos, rot);
+            }
+        }
+
+        /// <summary>Pose that rests the piece on the table (y = 0) at the given spot.</summary>
+        public static (Vector3 position, Quaternion rotation) RestingPose(PieceView p, Vector3 spotOnTable, Quaternion rotation)
+        {
+            var mesh = p.GetComponent<MeshFilter>().sharedMesh;
+            float minY = float.MaxValue;
+            foreach (var v in mesh.vertices) minY = Mathf.Min(minY, (rotation * v).y);
+            return (new Vector3(spotOnTable.x, -minY, spotOnTable.z), rotation);
+        }
+
+        /// <summary>Horizontal radius of a piece around its pivot, whatever its spin.</summary>
+        static float FootprintRadius(PieceView p)
+        {
+            var mesh = p.GetComponent<MeshFilter>().sharedMesh;
+            float r = 0f;
+            foreach (var v in mesh.vertices) r = Mathf.Max(r, new Vector2(v.x, v.z).magnitude);
+            return r;
+        }
+
+        static Mesh SingleSubmesh(Mesh src)
+        {
+            var m = new Mesh { name = src.name + " ghost", indexFormat = src.indexFormat };
+            m.SetVertices(src.vertices);
+            m.SetNormals(src.normals);
+            var all = new List<int>();
+            for (int s = 0; s < src.subMeshCount; s++) all.AddRange(src.GetTriangles(s));
+            m.SetTriangles(all, 0);
+            m.RecalculateBounds();
+            return m;
+        }
+    }
+}
