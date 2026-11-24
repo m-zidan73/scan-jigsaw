@@ -133,6 +133,7 @@ namespace ScanJigsaw.Editor
             fx.Card = card;
             fx.Ghost = LoadOrCreateMaterial("Ghost", Shader.Find("ScanJigsaw/Ghost"));
             fx.Outline = LoadOrCreateMaterial("Outline", Shader.Find("ScanJigsaw/Outline"));
+            fx.Outline.SetFloat("_Width", 0.01f);
             EditorUtility.SetDirty(fx);
             AssetDatabase.SaveAssets();
             return fx;

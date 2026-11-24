@@ -127,6 +127,8 @@ namespace ScanJigsaw.Editor
             var cut = PuzzleCutter.Cut(model.Mesh, new CutSettings { PieceCount = 25, Seed = 1 }, null);
             var standTop = GameObject.Find("Stand Top").transform;
             var session = ScanJigsaw.Game.PuzzleBuilder.Build(model, cut, null, standTop, SceneBuilder.StandRadius, fx, 1);
+            for (int i = 0; i < session.Clues.Length; i++)
+                File.WriteAllBytes(Path.Combine(OutDir, $"clue_{i}.png"), session.Clues[i].EncodeToPNG());
             var cam = Camera.main;
             ShootCamera(cam, "scene_overview.png");
             for (int i = 0; i < 10; i++) session.MarkPlaced(session.Pieces[i], session.Pieces[i].SlotPosition);

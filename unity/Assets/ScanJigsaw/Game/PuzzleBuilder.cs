@@ -12,7 +12,7 @@ namespace ScanJigsaw.Game
         /// <param name="standTop">The point the model's base sits on.</param>
         /// <param name="scatter">Lay the pieces out on the table (false keeps them assembled, for previews).</param>
         public static PuzzleSession Build(ScanModel scan, CutResult cut, Transform parent, Transform standTop, float standRadius,
-            FxMaterials fx, int seed, bool scatter = true)
+            FxMaterials fx, int seed, bool scatter = true, bool captureClues = true)
         {
             var root = new GameObject("Puzzle");
             root.transform.SetParent(parent, false);
@@ -69,6 +69,8 @@ namespace ScanJigsaw.Game
             session.ModelBounds = bounds;
             session.GhostVisible = true;
 
+            // Photograph the finished model for the clue cards while every piece is still in its slot.
+            if (captureClues) session.Clues = ClueCapture.Capture(bounds, 1 << Layers.Loose);
             if (scatter) Scatter(session, seed);
             return session;
         }
