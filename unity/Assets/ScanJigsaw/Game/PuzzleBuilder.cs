@@ -78,18 +78,31 @@ namespace ScanJigsaw.Game
         /// <summary>Lays every loose piece on the table around the stand, with a random spin about the vertical.</summary>
         public static void Scatter(PuzzleSession session, int seed)
         {
+            foreach (var (piece, pos, rot) in ScatterPoses(session, seed, keepRotation: false))
+                piece.transform.SetPositionAndRotation(pos, rot);
+        }
+
+        /// <summary>
+        /// Where every loose piece goes when spread on the table. With <paramref name="keepRotation"/>
+        /// pieces keep their current turn (Tidy); otherwise they get a fresh random spin.
+        /// </summary>
+        public static List<(PieceView piece, Vector3 position, Quaternion rotation)> ScatterPoses(PuzzleSession session, int seed, bool keepRotation)
+        {
             var loose = new List<PieceView>();
             foreach (var p in session.Pieces) if (!p.Placed) loose.Add(p);
             var radii = new List<float>(loose.Count);
             foreach (var p in loose) radii.Add(FootprintRadius(p));
             var spots = ScatterLayout.Positions(radii, session.StandRadius, seed);
             var rng = new System.Random(seed * 7919 + 1);
+            var result = new List<(PieceView, Vector3, Quaternion)>(loose.Count);
             for (int i = 0; i < loose.Count; i++)
             {
                 var yaw = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
-                var (pos, rot) = RestingPose(loose[i], new Vector3(spots[i].x, 0f, spots[i].y), yaw * loose[i].SlotRotation);
-                loose[i].transform.SetPositionAndRotation(pos, rot);
+                var rotation = keepRotation ? loose[i].transform.rotation : yaw * loose[i].SlotRotation;
+                var (pos, rot) = RestingPose(loose[i], new Vector3(spots[i].x, 0f, spots[i].y), rotation);
+                result.Add((loose[i], pos, rot));
             }
+            return result;
         }
 
         /// <summary>Pose that rests the piece on the table (y = 0) at the given spot.</summary>

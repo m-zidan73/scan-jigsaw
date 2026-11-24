@@ -1,7 +1,19 @@
 {
     "name": "ScanJigsaw.Editor",
     "rootNamespace": "ScanJigsaw.Editor",
-    "references": ["ScanJigsaw.Core", "ScanJigsaw.Import", "ScanJigsaw.Game", "ScanJigsaw.FX", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.InputSystem", "UnityEngine.UI"],
-    "includePlatforms": ["Editor"],
+    "references": [
+        "ScanJigsaw.Core",
+        "ScanJigsaw.Import",
+        "ScanJigsaw.Game",
+        "ScanJigsaw.FX",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.InputSystem",
+        "UnityEngine.UI",
+        "ScanJigsaw.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
     "autoReferenced": false
 }

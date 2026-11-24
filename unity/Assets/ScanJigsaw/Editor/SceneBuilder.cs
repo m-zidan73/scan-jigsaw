@@ -89,7 +89,8 @@ namespace ScanJigsaw.Editor
             stand.transform.localScale = new Vector3(StandRadius * 2f, StandTopPosition.y * 0.5f, StandRadius * 2f);
             stand.GetComponent<MeshRenderer>().sharedMaterial = SolidMaterial("Stand", new Color32(0x4E, 0x2C, 0x1B, 255));
 
-            new GameObject("Stand Top").transform.position = StandTopPosition;
+            var standTop = new GameObject("Stand Top").transform;
+            standTop.position = StandTopPosition;
 
             var es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
@@ -102,6 +103,12 @@ namespace ScanJigsaw.Editor
             snap.Interaction = interaction;
             snap.OutlineMaterial = fx.Outline;
             game.AddComponent<RippleDriver>();
+            var flow = game.AddComponent<ScanJigsaw.UI.GameFlow>();
+            flow.Interaction = interaction;
+            flow.Rig = rig;
+            flow.Fx = fx;
+            flow.StandRadius = StandRadius;
+            flow.StandTop = standTop;
 
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);

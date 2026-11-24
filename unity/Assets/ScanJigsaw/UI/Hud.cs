@@ -1,0 +1,80 @@
+using ScanJigsaw.Game;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ScanJigsaw.UI
+{
+    /// <summary>
+    /// In-game bar: Menu, "placed / total" with a progress bar, and the timer at the top;
+    /// Clues, Hint, Tidy and Restart (with a confirm) at the bottom. Also hosts the clue cards.
+    /// </summary>
+    public sealed class Hud : MonoBehaviour
+    {
+        Text _count, _timer;
+        RectTransform _fill;
+        GameObject _confirm;
+        public ClueTray Clues { get; private set; }
+        public PuzzleSession Session { get; set; }
+
+        public static Hud Build(Transform canvas, GameFlow flow)
+        {
+            var root = UiFactory.Stretch(UiFactory.Rect(canvas, "HUD"));
+            var hud = root.gameObject.AddComponent<Hud>();
+
+            var clueLayer = UiFactory.Stretch(UiFactory.Rect(root, "Clue Cards"));
+            hud.Clues = clueLayer.gameObject.AddComponent<ClueTray>();
+
+            var top = UiFactory.Panel(root, UiFactory.PanelColor, "Top Bar");
+            UiFactory.Place(top.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(900f, 70f));
+            var menu = UiFactory.Button(top.transform, "Menu", flow.BackToMenu, 26);
+            UiFactory.Place((RectTransform)menu.transform, new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(130f, 52f));
+            hud._count = UiFactory.Label(top.transform, "0 / 0", 30);
+            UiFactory.Place(hud._count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-110f, 0f), new Vector2(170f, 50f));
+            var track = UiFactory.Panel(top.transform, new Color(0f, 0f, 0f, 0.35f), "Track");
+            UiFactory.Place(track.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(110f, 0f), new Vector2(260f, 22f));
+            var fill = UiFactory.Panel(track.transform, UiFactory.ButtonSelected, "Fill");
+            hud._fill = fill.rectTransform;
+            hud._fill.anchorMin = Vector2.zero;
+            hud._fill.anchorMax = new Vector2(0f, 1f);
+            hud._fill.offsetMin = hud._fill.offsetMax = Vector2.zero;
+            hud._timer = UiFactory.Label(top.transform, "00:00", 30, TextAnchor.MiddleRight);
+            UiFactory.Place(hud._timer.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(130f, 50f));
+
+            var bottom = UiFactory.Panel(root, UiFactory.PanelColor, "Bottom Bar");
+            UiFactory.Place(bottom.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(760f, 84f));
+            string[] labels = { "Clues", "Hint", "Tidy", "Restart" };
+            System.Action[] actions = { () => hud.Clues.Toggle(), flow.Hint, flow.Tidy, () => hud._confirm.SetActive(true) };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                var b = UiFactory.Button(bottom.transform, labels[i], actions[i], 28);
+                UiFactory.Place((RectTransform)b.transform, new Vector2(0f, 0.5f), new Vector2(16f + i * 184f, 0f), new Vector2(168f, 60f));
+            }
+
+            var confirm = UiFactory.Panel(root, UiFactory.PanelColor, "Restart Confirm");
+            UiFactory.Place(confirm.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 220f));
+            var q = UiFactory.Label(confirm.transform, "Restart this puzzle? Placed pieces go back to the table.", 26);
+            UiFactory.Place(q.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(480f, 90f));
+            var yes = UiFactory.Button(confirm.transform, "Restart", () => { hud._confirm.SetActive(false); flow.Restart(); }, 26);
+            UiFactory.Place((RectTransform)yes.transform, new Vector2(0.5f, 0f), new Vector2(-110f, 24f), new Vector2(190f, 58f));
+            var no = UiFactory.Button(confirm.transform, "Keep going", () => hud._confirm.SetActive(false), 26);
+            UiFactory.Place((RectTransform)no.transform, new Vector2(0.5f, 0f), new Vector2(110f, 24f), new Vector2(190f, 58f));
+            hud._confirm = confirm.gameObject;
+            confirm.gameObject.SetActive(false);
+            return hud;
+        }
+
+        void Update()
+        {
+            if (Session == null) return;
+            _count.text = $"{Session.PlacedCount} / {Session.Total}";
+            _fill.anchorMax = new Vector2(Session.Total > 0 ? (float)Session.PlacedCount / Session.Total : 0f, 1f);
+            _timer.text = FormatTime(Session.ElapsedSeconds);
+        }
+
+        public static string FormatTime(float seconds)
+        {
+            int s = Mathf.FloorToInt(seconds);
+            return $"{s / 60:00}:{s % 60:00}";
+        }
+    }
+}
