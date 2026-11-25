@@ -234,7 +234,8 @@ namespace ScanJigsaw.Game
             var verts = Vertices(Held);
             var rot = Held.transform.rotation;
             if (Physics.Raycast(ray, out var hit, 100f, Layers.RideMask))
-                HeldTarget = SurfaceRide.Target(hit.point, hit.normal, SurfaceRide.ExtentAlong(verts, rot, hit.normal), SurfaceRide.Hover);
+                HeldTarget = SurfaceRide.Target(hit.point, hit.normal,
+                    SurfaceRide.Clearance(hit.collider.gameObject.layer, SurfaceRide.ExtentAlong(verts, rot, hit.normal)), SurfaceRide.Hover);
             else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter))
                 HeldTarget = SurfaceRide.Target(ray.GetPoint(enter), Vector3.up, SurfaceRide.ExtentAlong(verts, rot, Vector3.up), SurfaceRide.Hover);
             if (!MagnetActive)

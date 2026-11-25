@@ -1,8 +1,10 @@
 // Lit shader for puzzle pieces (scan surface and the plain "card" walls).
 // - _BaseMap x _BaseColor x vertex colour, lit by the main light with shadows plus ambient.
 // - _Glow / _GlowColor: emissive rim used for hover, hints and the snap flash (set per renderer).
-// - Two-sided: pieces are bare scan surface, so the back is drawn too, tinted toward the
-//   warm card colour so it reads as the back.
+// - Two-sided: pieces are bare scan surface, so the back is drawn too, as plain grey-brown
+//   card with a fine grain and flat, dim lighting, so it never reads as the scan's front.
+// - Front: wrapped diffuse (shadowed sides stay readable), a soft sky fill and a light rim
+//   that lifts the silhouette off the table.
 // - Ripple: a light band that spreads from _RippleOrigin over placed pieces (_Placed = 1).
 //   Time comes from the global _RippleNow (set by RippleDriver), never from _Time, so previews
 //   and tests can freeze it.
@@ -110,15 +112,27 @@ Shader "ScanJigsaw/Piece"
             half4 Frag(Varyings i, bool frontFace : SV_IsFrontFace) : SV_Target
             {
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor * i.color;
-                if (!frontFace) albedo.rgb = lerp(albedo.rgb, half3(0.62, 0.45, 0.32), 0.65) * 0.8;
                 float3 n = normalize(i.normalWS) * (frontFace ? 1 : -1);
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light light = GetMainLight(shadowCoord);
-                half ndl = saturate(dot(n, light.direction));
-                half3 lit = albedo.rgb * (light.color * ndl * light.shadowAttenuation + SampleSH(n));
-
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
                 half rim = pow(1 - saturate(dot(n, viewDir)), 2);
+                half3 lit;
+                if (frontFace)
+                {
+                    half wrap = saturate(dot(n, light.direction) * 0.7 + 0.3);
+                    half sky = 0.5 + 0.5 * n.y;
+                    lit = albedo.rgb * (light.color * wrap * lerp(0.35, 1, light.shadowAttenuation)
+                                        + SampleSH(n) * (0.8 + 0.4 * sky))
+                          + albedo.rgb * rim * 0.25;
+                }
+                else
+                {
+                    // Card back: no scan texture, a faint grain so it reads as material, flat dim light.
+                    float grain = frac(sin(dot(floor(i.positionWS * 400), float3(12.9898, 78.233, 37.719))) * 43758.5453);
+                    half3 card = half3(0.46, 0.38, 0.31) * (0.92 + 0.08 * grain);
+                    lit = card * (0.45 + 0.25 * saturate(dot(n, light.direction)) * light.shadowAttenuation);
+                }
                 half3 emission = _GlowColor.rgb * _Glow * (0.35 + rim);
                 if (_Placed > 0.5)
                     emission += _GlowColor.rgb * RippleBand(i.positionWS) * 2.5;

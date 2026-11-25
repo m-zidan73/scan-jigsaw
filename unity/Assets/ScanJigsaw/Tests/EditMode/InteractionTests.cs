@@ -113,6 +113,14 @@ namespace ScanJigsaw.Tests
         }
 
         [Test]
+        public void Clearance_OnGhost_IsZero_SoThePieceSitsInTheSurface()
+        {
+            Assert.AreEqual(0f, SurfaceRide.Clearance(Layers.Ghost, 0.08f), "the ghost is where the piece belongs, not a shelf to rest on");
+            Assert.AreEqual(0.08f, SurfaceRide.Clearance(Layers.Placed, 0.08f));
+            Assert.AreEqual(0.08f, SurfaceRide.Clearance(Layers.Table, 0.08f));
+        }
+
+        [Test]
         public void ExtentAlong_RotatedBox()
         {
             var box = new Vector3[8];

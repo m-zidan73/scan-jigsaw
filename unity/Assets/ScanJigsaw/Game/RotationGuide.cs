@@ -6,6 +6,8 @@ namespace ScanJigsaw.Game
     /// Rings around the held piece, one per axis the difficulty allows (X red, Y green, Z blue).
     /// The active ring is vivid and thicker, with a tick every 15°. While turning, an arc fills
     /// from the start angle to the current one and a label shows the angle (for example "Y +45°").
+    /// Everything is drawn over the scene (Overlay shader), and the active ring and arc sit on a
+    /// dark halo, so they read clearly over the stand, the table and the scan.
     /// </summary>
     public sealed class RotationGuide : MonoBehaviour
     {
@@ -13,7 +15,8 @@ namespace ScanJigsaw.Game
 
         const int RingPoints = 73;
         const int Ticks = 24;
-        const float ThinWidth = 0.0025f, ThickWidth = 0.006f;
+        const float ThinWidth = 0.0025f, ThickWidth = 0.006f, HaloExtra = 0.005f;
+        static readonly Color HaloColor = new Color(0f, 0f, 0f, 0.6f);
 
         static readonly Color[] AxisColors =
         {
@@ -25,19 +28,21 @@ namespace ScanJigsaw.Game
 
         LineRenderer[] _rings;
         LineRenderer[] _ticks;
-        LineRenderer _arc;
+        LineRenderer _arc, _ringHalo, _arcHalo;
         TextMesh _label;
-        Material _lineMaterial;
+        Material _lineMaterial, _labelMaterial;
 
         void Awake()
         {
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            var shader = Shader.Find("ScanJigsaw/Overlay");
             if (shader != null) _lineMaterial = new Material(shader);
+            _ringHalo = Line("Ring Halo", RingPoints, 0);
+            _arcHalo = Line("Arc Halo", RingPoints, 0);
             _rings = new LineRenderer[3];
-            for (int i = 0; i < 3; i++) _rings[i] = Line("Ring " + AxisNames[i], RingPoints);
+            for (int i = 0; i < 3; i++) _rings[i] = Line("Ring " + AxisNames[i], RingPoints, 1);
             _ticks = new LineRenderer[Ticks];
-            for (int i = 0; i < Ticks; i++) _ticks[i] = Line("Tick " + i, 2);
-            _arc = Line("Turn Arc", RingPoints);
+            for (int i = 0; i < Ticks; i++) _ticks[i] = Line("Tick " + i, 2, 1);
+            _arc = Line("Turn Arc", RingPoints, 2);
 
             var labelGo = new GameObject("Turn Label");
             labelGo.transform.SetParent(transform, false);
@@ -48,7 +53,13 @@ namespace ScanJigsaw.Game
             _label.anchor = TextAnchor.LowerCenter;
             _label.alignment = TextAlignment.Center;
             var labelRenderer = labelGo.GetComponent<MeshRenderer>();
-            labelRenderer.sharedMaterial = _label.font.material;
+            if (shader != null)
+            {
+                _labelMaterial = new Material(shader) { mainTexture = _label.font.material.mainTexture };
+                labelRenderer.sharedMaterial = _labelMaterial;
+            }
+            else labelRenderer.sharedMaterial = _label.font.material;
+            labelRenderer.sortingOrder = 3;
             labelRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             labelGo.SetActive(false);
         }
@@ -61,7 +72,7 @@ namespace ScanJigsaw.Game
             if (held == null)
             {
                 foreach (var t in _ticks) t.enabled = false;
-                _arc.enabled = false;
+                _arc.enabled = _ringHalo.enabled = _arcHalo.enabled = false;
                 _label.gameObject.SetActive(false);
                 return;
             }
@@ -82,6 +93,7 @@ namespace ScanJigsaw.Game
                     float a = k / (float)(RingPoints - 1) * Mathf.PI * 2f;
                     _rings[i].SetPosition(k, center + (u * Mathf.Cos(a) + v * Mathf.Sin(a)) * r);
                 }
+                if (on) CopyAsHalo(_rings[i], _ringHalo, ThickWidth);
             }
 
             // Ticks every 15° on the active ring; every 90° a longer one.
@@ -100,7 +112,7 @@ namespace ScanJigsaw.Game
 
             // Arc and label while turning.
             bool turning = Interaction.RecentlyTurned && Mathf.Abs(Interaction.TurnedDegrees) > 0.01f;
-            _arc.enabled = turning;
+            _arc.enabled = _arcHalo.enabled = turning;
             _label.gameObject.SetActive(Interaction.RecentlyTurned);
             if (turning)
             {
@@ -113,6 +125,7 @@ namespace ScanJigsaw.Game
                     float a = total * k / (RingPoints - 1);
                     _arc.SetPosition(k, center + (au * Mathf.Cos(a) + av * Mathf.Sin(a)) * r * 0.88f);
                 }
+                CopyAsHalo(_arc, _arcHalo, ThickWidth * 1.6f);
             }
             if (Interaction.RecentlyTurned)
             {
@@ -131,13 +144,21 @@ namespace ScanJigsaw.Game
             v = Vector3.Cross(axis, u);
         }
 
+        /// <summary>Puts a wider dark line under <paramref name="src"/>, along the same points.</summary>
+        static void CopyAsHalo(LineRenderer src, LineRenderer halo, float width)
+        {
+            halo.enabled = true;
+            for (int k = 0; k < src.positionCount; k++) halo.SetPosition(k, src.GetPosition(k));
+            SetColor(halo, HaloColor, width + HaloExtra);
+        }
+
         static void SetColor(LineRenderer lr, Color c, float width)
         {
             lr.startColor = lr.endColor = c;
             lr.widthMultiplier = width;
         }
 
-        LineRenderer Line(string name, int points)
+        LineRenderer Line(string name, int points, int order)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -148,6 +169,7 @@ namespace ScanJigsaw.Game
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lr.receiveShadows = false;
             if (_lineMaterial != null) lr.sharedMaterial = _lineMaterial;
+            lr.sortingOrder = order;
             lr.enabled = false;
             return lr;
         }
@@ -155,6 +177,7 @@ namespace ScanJigsaw.Game
         void OnDestroy()
         {
             if (_lineMaterial != null) Destroy(_lineMaterial);
+            if (_labelMaterial != null) Destroy(_labelMaterial);
         }
     }
 }

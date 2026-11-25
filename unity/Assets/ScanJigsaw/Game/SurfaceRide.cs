@@ -13,6 +13,13 @@ namespace ScanJigsaw.Game
             return hitPoint + hitNormal * (extentAlongNormal + hover);
         }
 
+        /// <summary>
+        /// How far the piece is pushed off a surface on <paramref name="layer"/>. Placed pieces and
+        /// the table are shelves, so the piece rests on top. The ghost is where the pieces belong,
+        /// so the piece sits in it instead of floating above its own slot.
+        /// </summary>
+        public static float Clearance(int layer, float extentAlongNormal) => layer == Layers.Ghost ? 0f : extentAlongNormal;
+
         /// <summary>How far the rotated piece reaches past its pivot against <paramref name="direction"/> (toward the surface).</summary>
         public static float ExtentAlong(Vector3[] localVertices, Quaternion rotation, Vector3 direction)
         {
