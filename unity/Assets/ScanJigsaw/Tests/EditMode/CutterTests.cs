@@ -62,6 +62,24 @@ namespace ScanJigsaw.Tests
         }
 
         [Test]
+        public void Plan_LongBorder_KnobIsBigAndHasANeck()
+        {
+            // Two 1 x 2 halves of a flat sheet, sharing a 1 m border along x.
+            var m = TestMeshes.Grid(40);
+            for (int i = 0; i < m.Positions.Count; i++) m.Positions[i] = Vector3.Scale(m.Positions[i], new Vector3(1f, 1f, 4f));
+            var weld = MeshOps.Weld(m, 1e-6f);
+            var g = new MeshGraph(m, weld);
+            var labels = new int[g.VertexCount];
+            for (int v = 0; v < g.VertexCount; v++) labels[v] = g.Positions[v].z < 0f ? 0 : 1;
+            var knobs = KnobPlanner.Plan(g, labels, new CutSettings(), new System.Random(5));
+            Assert.AreEqual(1, knobs.Count);
+            var k = knobs[0];
+            Assert.GreaterOrEqual(k.HeadRadius, 0.18f, "the head reads clearly against a 1 m border");
+            Assert.LessOrEqual(k.NeckHalfWidth, 0.55f * k.HeadRadius, "a neck clearly narrower than the head");
+            Assert.Greater(k.HeadOffset, k.HeadRadius, "the head sits out past the border, on a neck");
+        }
+
+        [Test]
         public void Cut_KnobsExist()
         {
             Assert.Greater(Cut(TestMeshes.Icosphere(5), 25).KnobCount, 0);

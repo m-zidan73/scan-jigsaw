@@ -6,8 +6,13 @@ namespace ScanJigsaw.Core
     /// <summary>Places one knob on every long enough border between two regions.</summary>
     public static class KnobPlanner
     {
-        const int MinCrossingEdges = 4;
-        const float MinBorderInEdges = 2.5f;
+        const int MinCrossingEdges = 3;
+        const float MinBorderInEdges = 2f;
+
+        // Knob shape as fractions of the border length L: a round head on a narrow neck,
+        // big enough to read clearly in the piece outline.
+        const float NeckHalfWidth = 0.12f, HeadRadius = 0.24f, HeadOffset = 0.36f;
+        const float Reach = HeadOffset + HeadRadius; // how far the knob reaches into the neighbour
         const int AcrossSampleEdges = 5;
 
         public static List<Knob> Plan(MeshGraph g, int[] labels, CutSettings s, System.Random rng)
@@ -57,9 +62,9 @@ namespace ScanJigsaw.Core
                 bool lowOwns = rng.NextDouble() < 0.5;
                 float shift = ((float)rng.NextDouble() * 2f - 1f) * 0.15f * length;
                 float sizeFactor = (1f + ((float)rng.NextDouble() * 2f - 1f) * 0.2f) * s.KnobScale;
-                // A knob reaches 0.38 L into its neighbour; never let it swallow a small region.
+                // Never let a knob swallow a small neighbour.
                 int other = lowOwns ? labelHi : labelLo;
-                sizeFactor = Mathf.Min(sizeFactor, 0.45f * regionRadius[other] / (0.38f * length));
+                sizeFactor = Mathf.Min(sizeFactor, 0.45f * regionRadius[other] / (Reach * length));
 
                 // Rough direction along the border: between its two far ends.
                 var end1 = Farthest(mids, mean);
@@ -86,9 +91,9 @@ namespace ScanJigsaw.Core
                     lowOwns ? labelLo : labelHi,
                     lowOwns ? labelHi : labelLo,
                     mids[centerIdx], normal, along, across,
-                    0.09f * length * sizeFactor,
-                    0.16f * length * sizeFactor,
-                    0.22f * length * sizeFactor,
+                    NeckHalfWidth * length * sizeFactor,
+                    HeadRadius * length * sizeFactor,
+                    HeadOffset * length * sizeFactor,
                     0.5f * length));
             }
             return knobs;
