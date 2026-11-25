@@ -230,7 +230,7 @@ namespace ScanJigsaw.Game
             Held.transform.rotation = Quaternion.AngleAxis(degrees, axis) * Held.transform.rotation;
         }
 
-        /// <summary>Lets go of the held piece: into its slot if the snap system takes it, else onto the table.</summary>
+        /// <summary>Lets go of the held piece: into its slot if the snap system takes it, else right where it is.</summary>
         void Release()
         {
             var p = Held;
@@ -243,41 +243,18 @@ namespace ScanJigsaw.Game
                 return;
             }
             p.gameObject.layer = Layers.Loose;
-            var flat = new Vector2(p.transform.position.x, p.transform.position.z);
-            float footprint = Footprint(p);
-            bool overTable = flat.magnitude > Session.StandRadius + footprint * 0.5f
-                             && Physics.Raycast(p.transform.position + Vector3.up * 0.01f, Vector3.down, out var below, 5f, Layers.RideMask)
-                             && below.collider.gameObject.layer == Layers.Table && below.point.y < 0.01f;
-            Vector3 spot = overTable ? new Vector3(flat.x, 0f, flat.y) : FreeSpotOutsideStand(p, flat, footprint);
-            var (restPos, restRot) = PuzzleBuilder.RestingPose(p, spot, p.transform.rotation);
-            StartGlide(p.transform, restPos, restRot, overTable ? 0.15f : 0.3f, null);
             SoundHooks.Play(SoundCue.Drop);
             Released?.Invoke(p, false);
         }
 
-        Vector3 FreeSpotOutsideStand(PieceView p, Vector2 flat, float footprint)
+        /// <summary>Picks up a loose piece as if it were pressed on (used by tests and automation).</summary>
+        public void BeginHold(PieceView p)
         {
-            float angle = flat.sqrMagnitude > 1e-6f ? Mathf.Atan2(flat.y, flat.x) : 0f;
-            float radius = Session.StandRadius + footprint + 0.05f;
-            for (int i = 0; i < 72; i++)
-            {
-                float a = angle + (i % 2 == 0 ? 1 : -1) * (i / 2) * 0.12f;
-                var c = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
-                if (IsFree(p, c, footprint)) return new Vector3(c.x, 0f, c.y);
-                if (i == 71) radius += footprint * 2f;
-            }
-            return new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-        }
-
-        bool IsFree(PieceView self, Vector2 c, float r)
-        {
-            foreach (var other in Session.Pieces)
-            {
-                if (other == self || other.Placed) continue;
-                var o = new Vector2(other.transform.position.x, other.transform.position.z);
-                if ((o - c).magnitude < r + Footprint(other)) return false;
-            }
-            return true;
+            if (p == null || p.Placed || _sm.IsHolding) return;
+            var before = _sm.State;
+            var after = _sm.LeftDown(PressTarget.LoosePiece);
+            if (after == InteractionState.Dragging) PickUp(p);
+            Transition(after, before);
         }
 
         /// <summary>Lets go of the held piece right now (the snap system calls this at the lock distance).</summary>

@@ -43,6 +43,23 @@ namespace ScanJigsaw.Tests
         }
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator Release_AwayFromSlot_PieceStaysPut()
+        {
+            yield return StartPuzzle(25);
+            var interaction = Object.FindFirstObjectByType<InteractionController>();
+            var piece = _flow.Session.Pieces[2];
+            interaction.BeginHold(piece);
+            // Above the stand, well away from its own slot.
+            var spot = piece.SlotPosition + Vector3.up * (piece.Radius * 4f + 0.2f);
+            piece.transform.position = spot;
+            interaction.DropHeld();
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsFalse(piece.Placed);
+            Assert.Less(Vector3.Distance(spot, piece.transform.position), 1e-4f, "the piece stays where it was let go");
+            Assert.AreEqual(Layers.Loose, piece.gameObject.layer, "it can be picked up again");
+        }
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator Restart_ReusesTheCluePhotos()
         {
             yield return StartPuzzle(25);
