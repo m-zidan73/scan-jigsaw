@@ -17,19 +17,24 @@ If the scene is missing or out of date, use **Tools ▸ Scan Jigsaw ▸ Build Ma
 
 | Input | Nothing held | Holding a piece |
 |---|---|---|
-| Left-drag on a loose piece | pick it up and move it; release drops it | — |
+| Left-drag on a loose piece | pick it up and move it; release leaves it where it is | — |
 | Left-click on a loose piece | carry it: it follows the cursor until the next click | click again to drop it (or snap it, if close) |
 | Left-drag elsewhere | pan the camera | — |
-| Right-drag | orbit around the point you pressed on (a small dot marks it) | rotate the piece |
-| Q / E, R / F | — | turn the piece 15° (sideways / tilt) |
+| Right-drag | orbit around the point you pressed on (a small dot marks it) | turn the piece in 15° steps around the active axis |
+| Middle-click | — | switch the active axis (Medium: Y, X; Hard: Y, X, Z) |
+| Q / E | — | turn the piece one 15° step either way |
 | Scroll | glide toward the point under the cursor | same |
 | Home | frame the whole table | same |
 | Esc | — | drop the piece |
 | F9 (Editor only) | place all but the last 5 pieces | same |
 
+### Rotation difficulty
+
+The setup screen sets how many axes a held piece can turn around: **Easy** 1 (Y), **Medium** 2 (Y, X), **Hard** 3 (Y, X, Z). Pieces start turned on the same 15° grid, only around those axes. While holding a piece, coloured rings show the axes (X red, Y green, Z blue); the active one is bright, with a tick every 15°, and an arc and label show how far you have turned.
+
 ### Help with depth and placement
 
-- **Surface ride:** a held piece rides on whatever is under the cursor: the see-through ghost of the model, pieces already placed, or the table. A thin line and ring show where it would land.
+- **Surface ride:** a held piece rides on whatever is under the cursor: the see-through ghost of the model, pieces already placed, or the table. A thin line and a soft drop shadow show where it would land.
 - **Ghost:** the ghost shows the whole shape on the stand, so you place pieces by pointing at the right spot. It can be turned off on the setup screen; it then stays invisible but still catches pieces.
 - **Two-step hint:** near its slot, the slot glows softly. Very close and roughly aligned, it glows brightly and pulls the piece in like a magnet. The piece then snaps home with a glowing outline and a ripple of light through the model.
 - **Clues:** four photos of the finished model, from the front, right, back and left, on cards you can drag around and click to enlarge.
@@ -40,7 +45,7 @@ If the scene is missing or out of date, use **Tools ▸ Scan Jigsaw ▸ Build Ma
 2. **Regions:** each piece grows from its seed across the surface (geodesic distance). Noise on the distances makes the borders wander instead of following straight lines.
 3. **Knobs:** every long border gets a round jigsaw knob, owned by one side and pushed into the other. A knob is never bigger than the region it pushes into.
 4. **Exact cut:** triangles are split exactly along the borders and knob outlines. The cut points are then smoothed along their edges, so neighbouring pieces share exactly the same border.
-5. **Thickness:** each surface patch becomes a solid piece: the scan on top, an inner surface pushed in along a smoothed direction, and a wall around every edge. Each piece shrinks slightly toward its pivot, which leaves a thin seam when assembled.
+5. **Pieces:** each surface patch is a piece, drawn from both sides (the back is tinted). Each piece shrinks slightly toward its pivot, which leaves a thin seam when assembled. An optional thickness setting turns patches into solid pieces with walls.
 
 It all runs in plain C# off the main thread. A ~150k-triangle scan cuts into 100 pieces in about 1–2 s.
 
