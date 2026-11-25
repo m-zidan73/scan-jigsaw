@@ -4,7 +4,8 @@ using UnityEngine;
 namespace ScanJigsaw.Core
 {
     /// <summary>
-    /// Turns a surface patch into a solid piece: the scan surface on top, an inner copy pushed
+    /// Turns a surface patch into a piece. With thickness 0 (the default) the piece is the
+    /// surface alone. With a thickness it becomes a solid: the scan surface on top, an inner copy pushed
     /// inward by the thickness, and a wall along every border (including scan holes). Wall
     /// normals blend toward the surface normal at the top, which reads as a softened edge, and
     /// the piece shrinks slightly toward its pivot so assembled pieces show a thin seam.
@@ -111,32 +112,37 @@ namespace ScanJigsaw.Core
                 m.TriangleSubmesh.Add(src.TriangleSubmesh[t]);
             }
 
-            // Inner surface: pushed inward, reversed winding, card material.
-            int innerBase = m.Positions.Count;
-            for (int i = 0; i < src.Positions.Count; i++)
+            // Surface-only pieces (thickness 0) stop here; the card submesh stays empty.
+            if (thickness > 0f) AddInnerAndWalls();
+            void AddInnerAndWalls()
             {
-                int w = weldOf[i];
-                AddVertex(wpos[w] - offsetDir[w] * thickness, -offsetDir[w], default, white);
-            }
-            for (int t = 0; t < src.TriangleCount; t++)
-            {
-                m.Triangles.Add(innerBase + src.Triangles[t * 3]);
-                m.Triangles.Add(innerBase + src.Triangles[t * 3 + 2]);
-                m.Triangles.Add(innerBase + src.Triangles[t * 3 + 1]);
-                m.TriangleSubmesh.Add(card);
-            }
+                // Inner surface: pushed inward, reversed winding, card material.
+                int innerBase = m.Positions.Count;
+                for (int i = 0; i < src.Positions.Count; i++)
+                {
+                    int w = weldOf[i];
+                    AddVertex(wpos[w] - offsetDir[w] * thickness, -offsetDir[w], default, white);
+                }
+                for (int t = 0; t < src.TriangleCount; t++)
+                {
+                    m.Triangles.Add(innerBase + src.Triangles[t * 3]);
+                    m.Triangles.Add(innerBase + src.Triangles[t * 3 + 2]);
+                    m.Triangles.Add(innerBase + src.Triangles[t * 3 + 1]);
+                    m.TriangleSubmesh.Add(card);
+                }
 
-            // One wall quad per border edge, walked opposite to the outer triangle so the solid stays closed.
-            foreach (var (a, b) in border)
-            {
-                var topA = (outward[a] + smooth[a]).normalized;
-                var topB = (outward[b] + smooth[b]).normalized;
-                int i0 = AddVertex(wpos[b], topB, default, white), i1 = AddVertex(wpos[a], topA, default, white);
-                int i2 = AddVertex(bottom[a], outward[a], default, white), i3 = AddVertex(bottom[b], outward[b], default, white);
-                m.Triangles.Add(i0); m.Triangles.Add(i1); m.Triangles.Add(i2);
-                m.Triangles.Add(i0); m.Triangles.Add(i2); m.Triangles.Add(i3);
-                m.TriangleSubmesh.Add(card);
-                m.TriangleSubmesh.Add(card);
+                // One wall quad per border edge, walked opposite to the outer triangle so the solid stays closed.
+                foreach (var (a, b) in border)
+                {
+                    var topA = (outward[a] + smooth[a]).normalized;
+                    var topB = (outward[b] + smooth[b]).normalized;
+                    int i0 = AddVertex(wpos[b], topB, default, white), i1 = AddVertex(wpos[a], topA, default, white);
+                    int i2 = AddVertex(bottom[a], outward[a], default, white), i3 = AddVertex(bottom[b], outward[b], default, white);
+                    m.Triangles.Add(i0); m.Triangles.Add(i1); m.Triangles.Add(i2);
+                    m.Triangles.Add(i0); m.Triangles.Add(i2); m.Triangles.Add(i3);
+                    m.TriangleSubmesh.Add(card);
+                    m.TriangleSubmesh.Add(card);
+                }
             }
 
             RepairNormals(m);

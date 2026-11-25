@@ -12,6 +12,28 @@ namespace ScanJigsaw.Tests
         static CutResult Cut(MeshData m, int pieces, int seed = 3) =>
             PuzzleCutter.Cut(m, new CutSettings { PieceCount = pieces, Seed = seed }, null);
 
+        /// <summary>Solid pieces (inner surface and walls), the optional thick mode.</summary>
+        static CutResult CutSolid(MeshData m, int pieces, int seed = 3) =>
+            PuzzleCutter.Cut(m, new CutSettings { PieceCount = pieces, Seed = seed, ThicknessFraction = 0.015f }, null);
+
+        [Test]
+        public void Thicken_ZeroThickness_KeepsOnlyTheSurface()
+        {
+            var hemi = TestMeshes.OpenHemisphere(3);
+            var piece = Thickener.Build(new Patch { Label = 0, Mesh = hemi }, 0, 1, 0f, 0.004f);
+            Assert.AreEqual(hemi.TriangleCount, piece.Mesh.TriangleCount);
+            Assert.AreEqual(2, piece.Mesh.SubmeshCount, "the card submesh stays, empty, so materials still line up");
+            Assert.IsFalse(piece.Mesh.TriangleSubmesh.Contains(1));
+        }
+
+        [Test]
+        public void Cut_Default_IsSurfaceOnly()
+        {
+            var sphere = TestMeshes.Icosphere(4);
+            var r = Cut(sphere, 25);
+            foreach (var p in r.Pieces) Assert.IsFalse(p.Mesh.TriangleSubmesh.Contains(1), $"piece {p.Id} has walls");
+        }
+
         [TestCase(25)]
         [TestCase(50)]
         [TestCase(100)]
@@ -63,13 +85,13 @@ namespace ScanJigsaw.Tests
         [Test]
         public void Thicken_BumpySurface_CardTrianglesFaceTheirNormals()
         {
-            AssertCardFacing(Cut(MeshOps.Subdivide(TestMeshes.BumpySphere(5)), 25));
+            AssertCardFacing(CutSolid(MeshOps.Subdivide(TestMeshes.BumpySphere(5)), 25));
         }
 
         [Test]
         public void Thicken_CardTrianglesFaceTheirNormals()
         {
-            AssertCardFacing(Cut(MeshOps.Subdivide(TestMeshes.Icosphere(5)), 25));
+            AssertCardFacing(CutSolid(MeshOps.Subdivide(TestMeshes.Icosphere(5)), 25));
         }
 
         static void AssertCardFacing(CutResult r)
@@ -94,7 +116,7 @@ namespace ScanJigsaw.Tests
         [Test]
         public void Thicken_KeepsScanSubmeshesAndAddsCard()
         {
-            var r = Cut(TestMeshes.TwoMaterialIcosphere(4), 25);
+            var r = CutSolid(TestMeshes.TwoMaterialIcosphere(4), 25);
             foreach (var p in r.Pieces)
             {
                 Assert.AreEqual(3, p.Mesh.SubmeshCount);

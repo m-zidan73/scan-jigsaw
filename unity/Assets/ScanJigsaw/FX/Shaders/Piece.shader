@@ -1,6 +1,8 @@
 // Lit shader for puzzle pieces (scan surface and the plain "card" walls).
 // - _BaseMap x _BaseColor x vertex colour, lit by the main light with shadows plus ambient.
 // - _Glow / _GlowColor: emissive rim used for hover, hints and the snap flash (set per renderer).
+// - Two-sided: pieces are bare scan surface, so the back is drawn too, tinted toward the
+//   warm card colour so it reads as the back.
 // - Ripple: a light band that spreads from _RippleOrigin over placed pieces (_Placed = 1).
 //   Time comes from the global _RippleNow (set by RippleDriver), never from _Time, so previews
 //   and tests can freeze it.
@@ -13,7 +15,7 @@ Shader "ScanJigsaw/Piece"
         [HDR] _GlowColor ("Glow Color", Color) = (1.6, 1.1, 0.45, 1)
         _Glow ("Glow", Range(0, 4)) = 0
         _Placed ("Placed", Float) = 0
-        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
 
     SubShader
@@ -108,6 +110,7 @@ Shader "ScanJigsaw/Piece"
             half4 Frag(Varyings i, bool frontFace : SV_IsFrontFace) : SV_Target
             {
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor * i.color;
+                if (!frontFace) albedo.rgb = lerp(albedo.rgb, half3(0.62, 0.45, 0.32), 0.65) * 0.8;
                 float3 n = normalize(i.normalWS) * (frontFace ? 1 : -1);
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light light = GetMainLight(shadowCoord);

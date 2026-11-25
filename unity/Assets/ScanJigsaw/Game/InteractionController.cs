@@ -73,6 +73,8 @@ namespace ScanJigsaw.Game
 
         void Awake()
         {
+            // Pieces are open surfaces: rays must hit them from behind too.
+            Physics.queriesHitBackfaces = true;
             _dropLine = MakeLine("Drop Line", 2);
             _dropRing = MakeLine("Drop Ring", 33);
         }

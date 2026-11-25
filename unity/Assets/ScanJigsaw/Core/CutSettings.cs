@@ -17,8 +17,8 @@ namespace ScanJigsaw.Core
         /// <summary>Fragments smaller than this fraction of their patch's main area are merged away.</summary>
         public float MinFragmentFraction = 0.15f;
 
-        /// <summary>Piece thickness as a fraction of the model size (1 m).</summary>
-        public float ThicknessFraction = 0.015f;
+        /// <summary>Piece thickness as a fraction of the model size (1 m). 0 keeps pieces as the bare scan surface.</summary>
+        public float ThicknessFraction = 0f;
 
         /// <summary>Each piece shrinks by this much at its edge (metres), leaving a thin seam between neighbours.</summary>
         public float SeamWidth = 0.0025f;
