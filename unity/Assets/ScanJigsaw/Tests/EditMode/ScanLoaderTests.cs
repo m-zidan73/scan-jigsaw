@@ -91,6 +91,11 @@ namespace ScanJigsaw.Tests
                         Assert.Greater(p.Radius, 0.005f, $"{model.Name} {n}: piece {p.Id} is a speck");
                         for (int i = 0; i < p.Mesh.Positions.Count; i++)
                             Assert.IsTrue(Finite(p.Mesh.Positions[i]), $"{model.Name} {n}: piece {p.Id} vertex {i} = {p.Mesh.Positions[i]}");
+                        for (int i = 0; i < p.Mesh.Normals.Count; i++)
+                        {
+                            var nrm = p.Mesh.Normals[i];
+                            Assert.IsTrue(Finite(nrm) && nrm.sqrMagnitude > 1e-8f, $"{model.Name} {n}: piece {p.Id} normal {i} = {nrm}");
+                        }
                     }
                 }
             }

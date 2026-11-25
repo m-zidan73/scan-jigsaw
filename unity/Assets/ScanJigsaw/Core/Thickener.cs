@@ -139,6 +139,8 @@ namespace ScanJigsaw.Core
                 m.TriangleSubmesh.Add(card);
             }
 
+            RepairNormals(m);
+
             var (centroidPos, _) = CentroidAndRadius(m, scanSubmeshCount);
             float radius = 0f;
             for (int i = 0; i < m.Positions.Count; i++)
@@ -193,6 +195,36 @@ namespace ScanJigsaw.Core
         }
 
         const int MaxOffsetSmoothing = 60;
+
+        /// <summary>
+        /// Replaces zero-length or non-finite normals (opposite normals averaged on a cut, a wall
+        /// with no outward direction) with the summed face normal of the vertex's triangles.
+        /// The shader normalises every normal, and a zero one turns into NaN pixels that bloom
+        /// smears across the whole screen.
+        /// </summary>
+        static void RepairNormals(MeshData m)
+        {
+            Vector3[] faceSum = null;
+            for (int i = 0; i < m.Normals.Count; i++)
+            {
+                if (IsUsable(m.Normals[i])) continue;
+                if (faceSum == null)
+                {
+                    faceSum = new Vector3[m.Positions.Count];
+                    for (int t = 0; t < m.TriangleCount; t++)
+                    {
+                        int a = m.Triangles[t * 3], b = m.Triangles[t * 3 + 1], c = m.Triangles[t * 3 + 2];
+                        var fn = Vector3.Cross(m.Positions[b] - m.Positions[a], m.Positions[c] - m.Positions[a]);
+                        faceSum[a] += fn; faceSum[b] += fn; faceSum[c] += fn;
+                    }
+                }
+                var f = faceSum[i];
+                m.Normals[i] = IsUsable(f) && f.magnitude > 1e-12f ? (f / f.magnitude) : Vector3.up;
+            }
+        }
+
+        static bool IsUsable(Vector3 n) =>
+            float.IsFinite(n.x) && float.IsFinite(n.y) && float.IsFinite(n.z) && n.sqrMagnitude > 1e-8f;
 
         /// <summary>
         /// Area-weighted centroid of the triangles in submeshes below <paramref name="scanSubmeshCount"/>
