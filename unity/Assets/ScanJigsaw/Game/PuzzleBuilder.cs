@@ -12,13 +12,14 @@ namespace ScanJigsaw.Game
         /// <param name="standTop">The point the model's base sits on.</param>
         /// <param name="scatter">Lay the pieces out on the table (false keeps them assembled, for previews).</param>
         public static PuzzleSession Build(ScanModel scan, CutResult cut, Transform parent, Transform standTop, float standRadius,
-            FxMaterials fx, int seed, bool scatter = true, bool captureClues = true)
+            FxMaterials fx, int seed, bool scatter = true, bool captureClues = true, RotationLevel rotation = RotationLevel.Easy)
         {
             var root = new GameObject("Puzzle");
             root.transform.SetParent(parent, false);
             var session = root.AddComponent<PuzzleSession>();
             session.StandTop = standTop;
             session.StandRadius = standRadius;
+            session.Rotation = rotation;
             session.GhostMaterial = fx.Ghost;
             var ghostRoot = new GameObject("Ghost").transform;
             ghostRoot.SetParent(root.transform, false);
@@ -75,7 +76,7 @@ namespace ScanJigsaw.Game
             return session;
         }
 
-        /// <summary>Lays every loose piece on the table around the stand, with a random spin about the vertical.</summary>
+        /// <summary>Lays every loose piece on the table around the stand, turned randomly around the axes the difficulty allows.</summary>
         public static void Scatter(PuzzleSession session, int seed)
         {
             foreach (var (piece, pos, rot) in ScatterPoses(session, seed, keepRotation: false))
@@ -84,7 +85,8 @@ namespace ScanJigsaw.Game
 
         /// <summary>
         /// Where every loose piece goes when spread on the table. With <paramref name="keepRotation"/>
-        /// pieces keep their current turn (Tidy); otherwise they get a fresh random spin.
+        /// pieces keep their current turn (Tidy); otherwise they get a fresh random turn in 15° steps
+        /// around the session's allowed axes, so the slot rotation stays reachable.
         /// </summary>
         public static List<(PieceView piece, Vector3 position, Quaternion rotation)> ScatterPoses(PuzzleSession session, int seed, bool keepRotation)
         {
@@ -98,8 +100,9 @@ namespace ScanJigsaw.Game
             var result = new List<(PieceView, Vector3, Quaternion)>(loose.Count);
             for (int i = 0; i < loose.Count; i++)
             {
-                var yaw = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
-                var rotation = keepRotation ? loose[i].transform.rotation : yaw * loose[i].SlotRotation;
+                var rotation = keepRotation
+                    ? loose[i].transform.rotation
+                    : RotationRules.ScatterRotation(session.Rotation, rng) * loose[i].SlotRotation;
                 var (pos, rot) = RestingPose(loose[i], new Vector3(spots[i].x, 0f, spots[i].y), rotation);
                 result.Add((loose[i], pos, rot));
             }

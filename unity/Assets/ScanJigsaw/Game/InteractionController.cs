@@ -10,15 +10,18 @@ namespace ScanJigsaw.Game
     /// <summary>
     /// Turns mouse and keyboard input into camera moves and piece handling.
     /// LMB on a piece: drag it (or click to carry it); LMB elsewhere: pan.
-    /// RMB: rotate the held piece, or orbit around the point under the cursor.
-    /// Scroll: glide toward the point under the cursor. Q/E, R/F: turn the held piece 15°.
+    /// RMB: turn the held piece in 15° steps around the active axis, or orbit around the point under the cursor.
+    /// MMB: switch the active axis (the difficulty sets how many there are). Q/E: one step either way.
+    /// Scroll: glide toward the point under the cursor.
     /// A held piece rides on whatever is under the cursor (ghost, placed pieces, table).
     /// </summary>
     public sealed class InteractionController : MonoBehaviour
     {
         public CameraRig Rig;
-        public float RotateDegreesPerPixel = 0.4f;
-        public float KeyRotateDegrees = 15f;
+        /// <summary>Drag distance for one 15° step.</summary>
+        public float PixelsPerStep = 40f;
+        /// <summary>How long a step takes to ease in.</summary>
+        public float StepSeconds = 0.08f;
         public float FollowSharpness = 18f;
 
         PuzzleSession _session;
@@ -38,6 +41,17 @@ namespace ScanJigsaw.Game
         public PieceView Held { get; private set; }
         public InteractionState State => _sm.State;
 
+        public RotationLevel Level => Session != null ? Session.Rotation : RotationLevel.Easy;
+
+        /// <summary>Index into <see cref="RotationRules.Axes"/> of the axis the held piece turns around.</summary>
+        public int ActiveAxis { get; private set; }
+
+        /// <summary>Degrees turned around the active axis since the turn began (for the guide).</summary>
+        public float TurnedDegrees { get; private set; }
+
+        /// <summary>True while turning, or within a second of the last step (shows the guide's arc and label).</summary>
+        public bool RecentlyTurned => Held != null && (_sm.State == InteractionState.RotatingHeld || Time.time - _lastStepTime < 1f);
+
         /// <summary>Where the held piece is heading this frame (before any magnet pull).</summary>
         public Vector3 HeldTarget { get; private set; }
 
@@ -56,8 +70,13 @@ namespace ScanJigsaw.Game
         float _pressTime;
         Vector2 _pressPos;
         Vector2 _rotateCursor;
+        float _dragPixels;
+        float _lastStepTime = -10f;
+        bool _turning;
+        Quaternion _turnFrom, _turnTo;
+        float _turnStart;
         PieceView _hovered;
-        LineRenderer _dropLine, _dropRing;
+        LineRenderer _dropLine;
 
         struct Glide
         {
@@ -76,7 +95,8 @@ namespace ScanJigsaw.Game
             // Pieces are open surfaces: rays must hit them from behind too.
             Physics.queriesHitBackfaces = true;
             _dropLine = MakeLine("Drop Line", 2);
-            _dropRing = MakeLine("Drop Ring", 33);
+            gameObject.AddComponent<RotationGuide>().Interaction = this;
+            gameObject.AddComponent<DropShadow>().Interaction = this;
         }
 
         void Update()
@@ -84,6 +104,7 @@ namespace ScanJigsaw.Game
             var mouse = Mouse.current;
             var kb = Keyboard.current;
             UpdateGlides();
+            UpdateTurn();
             if (mouse == null || Cam == null) return;
 
             var pos = mouse.position.ReadValue();
@@ -98,6 +119,7 @@ namespace ScanJigsaw.Game
             if (mouse.rightButton.wasPressedThisFrame && !overUi) OnRightDown(pos);
             if (mouse.rightButton.wasReleasedThisFrame) OnRightUp();
             if (kb != null && kb.escapeKey.wasPressedThisFrame && _sm.IsHolding) Transition(_sm.Escape());
+            if (mouse.middleButton.wasPressedThisFrame && Held != null) SelectAxis(RotationRules.NextAxis(Level, ActiveAxis));
 
             switch (_sm.State)
             {
@@ -110,10 +132,8 @@ namespace ScanJigsaw.Game
 
             if (Held != null && kb != null)
             {
-                if (kb.qKey.wasPressedThisFrame) TurnHeld(Vector3.up, -KeyRotateDegrees);
-                if (kb.eKey.wasPressedThisFrame) TurnHeld(Vector3.up, KeyRotateDegrees);
-                if (kb.rKey.wasPressedThisFrame) TurnHeld(Cam.transform.right, -KeyRotateDegrees);
-                if (kb.fKey.wasPressedThisFrame) TurnHeld(Cam.transform.right, KeyRotateDegrees);
+                if (kb.qKey.wasPressedThisFrame) Step(-1);
+                if (kb.eKey.wasPressedThisFrame) Step(1);
             }
             if (kb != null && kb.homeKey.wasPressedThisFrame) FrameAll();
 
@@ -163,6 +183,8 @@ namespace ScanJigsaw.Game
             else if (after == InteractionState.RotatingHeld && before != InteractionState.RotatingHeld)
             {
                 _rotateCursor = pos;
+                _dragPixels = 0f;
+                TurnedDegrees = 0f;
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }
@@ -197,6 +219,9 @@ namespace ScanJigsaw.Game
             Held = p;
             p.gameObject.layer = Layers.Held;
             HeldTarget = p.transform.position + Vector3.up * 0.03f;
+            if (ActiveAxis >= RotationRules.Axes(Level).Length) ActiveAxis = 0;
+            TurnedDegrees = 0f;
+            _turning = false;
             GlowDriver.SetGlow(p.Renderer, 0.6f);
             SoundHooks.Play(SoundCue.Pick);
             PickedUp?.Invoke(p);
@@ -216,18 +241,45 @@ namespace ScanJigsaw.Game
                 Held.transform.position = CameraMath.Damp(Held.transform.position, HeldTarget, FollowSharpness, Time.deltaTime);
         }
 
+        /// <summary>Right-drag: horizontal drag turns around Y and Z, vertical drag tips around X.</summary>
         void RotateHeld(Vector2 delta)
         {
             if (Held == null) return;
-            var t = Held.transform;
-            t.rotation = Quaternion.AngleAxis(delta.x * RotateDegreesPerPixel, Vector3.up)
-                         * Quaternion.AngleAxis(-delta.y * RotateDegreesPerPixel, Cam.transform.right)
-                         * t.rotation;
+            var axis = RotationRules.Axes(Level)[ActiveAxis];
+            _dragPixels += axis == Vector3.right ? -delta.y : delta.x;
+            int steps = RotationRules.TakeSteps(ref _dragPixels, PixelsPerStep);
+            if (steps != 0) Step(steps);
         }
 
-        void TurnHeld(Vector3 axis, float degrees)
+        public void SelectAxis(int index)
         {
-            Held.transform.rotation = Quaternion.AngleAxis(degrees, axis) * Held.transform.rotation;
+            ActiveAxis = Mathf.Clamp(index, 0, RotationRules.Axes(Level).Length - 1);
+            TurnedDegrees = 0f;
+            _dragPixels = 0f;
+        }
+
+        /// <summary>Turns the held piece by whole 15° steps around the active axis, eased over <see cref="StepSeconds"/>.</summary>
+        public void Step(int steps)
+        {
+            if (Held == null || steps == 0) return;
+            var t = Held.transform;
+            var axis = RotationRules.Axes(Level)[ActiveAxis];
+            float degrees = steps * RotationRules.StepDegrees;
+            _turnTo = Quaternion.AngleAxis(degrees, axis) * (_turning ? _turnTo : t.rotation);
+            _turnFrom = t.rotation;
+            _turnStart = Time.time;
+            _turning = true;
+            _lastStepTime = Time.time;
+            TurnedDegrees += degrees;
+        }
+
+        void UpdateTurn()
+        {
+            if (!_turning) return;
+            if (Held == null) { _turning = false; return; }
+            float k = StepSeconds > 0f ? Mathf.Clamp01((Time.time - _turnStart) / StepSeconds) : 1f;
+            Held.transform.rotation = Quaternion.Slerp(_turnFrom, _turnTo, 1f - (1f - k) * (1f - k));
+            if (k >= 1f) _turning = false;
         }
 
         /// <summary>Lets go of the held piece: into its slot if the snap system takes it, else right where it is.</summary>
@@ -321,19 +373,13 @@ namespace ScanJigsaw.Game
         void UpdateDropGuide()
         {
             bool show = Held != null;
-            _dropLine.enabled = _dropRing.enabled = show;
+            _dropLine.enabled = show;
             if (!show) return;
             var p = Held.transform.position;
             float floor = 0f;
             if (Physics.Raycast(p, Vector3.down, out var hit, 5f, Layers.RideMask)) floor = hit.point.y;
             _dropLine.SetPosition(0, p);
             _dropLine.SetPosition(1, new Vector3(p.x, floor + 0.002f, p.z));
-            float r = Mathf.Max(Footprint(Held) * 0.6f, 0.02f);
-            for (int i = 0; i < 33; i++)
-            {
-                float a = i / 32f * Mathf.PI * 2f;
-                _dropRing.SetPosition(i, new Vector3(p.x + Mathf.Cos(a) * r, floor + 0.003f, p.z + Mathf.Sin(a) * r));
-            }
         }
 
         Vector3[] Vertices(PieceView p)
@@ -343,7 +389,7 @@ namespace ScanJigsaw.Game
             return v;
         }
 
-        float Footprint(PieceView p)
+        public float Footprint(PieceView p)
         {
             float r = 0f;
             foreach (var v in Vertices(p)) r = Mathf.Max(r, new Vector2(v.x, v.z).magnitude);

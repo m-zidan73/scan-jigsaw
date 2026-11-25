@@ -37,6 +37,7 @@ namespace ScanJigsaw.UI
         ScanModel _scan;
         CutResult _cut;
         bool _ghost = true;
+        RotationLevel _rotation = RotationLevel.Easy;
         int _tidySeed = 100;
         GameObject _preview;
 
@@ -107,11 +108,16 @@ namespace ScanJigsaw.UI
             ShowPreview();
         }
 
-        public void PlayFromDifficulty(int pieceCount, bool ghostVisible) => _ = StartWithScan(pieceCount, ghostVisible);
+        public void PlayFromDifficulty(int pieceCount, bool ghostVisible, RotationLevel rotation)
+        {
+            _rotation = rotation;
+            _ = StartWithScan(pieceCount, ghostVisible);
+        }
 
         /// <summary>Loads a scan from disk and starts a puzzle with it (used by tests and automation).</summary>
-        public async Task StartPuzzle(string scanPath, int pieceCount, bool ghostVisible)
+        public async Task StartPuzzle(string scanPath, int pieceCount, bool ghostVisible, RotationLevel rotation = RotationLevel.Easy)
         {
+            _rotation = rotation;
             await LoadScan(scanPath);
             await StartWithScan(pieceCount, ghostVisible);
         }
@@ -145,7 +151,7 @@ namespace ScanJigsaw.UI
             if (reuseClues != null && Session != null) Session.OwnsClues = false;
             ClearSession();
             HidePreview();
-            Session = PuzzleBuilder.Build(_scan, _cut, null, StandTop, StandRadius, Fx, Seed, captureClues: reuseClues == null);
+            Session = PuzzleBuilder.Build(_scan, _cut, null, StandTop, StandRadius, Fx, Seed, captureClues: reuseClues == null, rotation: _rotation);
             if (reuseClues != null) Session.Clues = reuseClues;
             Session.GhostVisible = _ghost;
             Session.CompletedEvent += OnCompleted;

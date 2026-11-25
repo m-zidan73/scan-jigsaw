@@ -1,0 +1,160 @@
+using UnityEngine;
+
+namespace ScanJigsaw.Game
+{
+    /// <summary>
+    /// Rings around the held piece, one per axis the difficulty allows (X red, Y green, Z blue).
+    /// The active ring is vivid and thicker, with a tick every 15°. While turning, an arc fills
+    /// from the start angle to the current one and a label shows the angle (for example "Y +45°").
+    /// </summary>
+    public sealed class RotationGuide : MonoBehaviour
+    {
+        public InteractionController Interaction;
+
+        const int RingPoints = 73;
+        const int Ticks = 24;
+        const float ThinWidth = 0.0025f, ThickWidth = 0.006f;
+
+        static readonly Color[] AxisColors =
+        {
+            new Color(0.35f, 1f, 0.4f),  // Y
+            new Color(1f, 0.3f, 0.25f),  // X
+            new Color(0.35f, 0.55f, 1f), // Z
+        };
+        static readonly string[] AxisNames = { "Y", "X", "Z" };
+
+        LineRenderer[] _rings;
+        LineRenderer[] _ticks;
+        LineRenderer _arc;
+        TextMesh _label;
+        Material _lineMaterial;
+
+        void Awake()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader != null) _lineMaterial = new Material(shader);
+            _rings = new LineRenderer[3];
+            for (int i = 0; i < 3; i++) _rings[i] = Line("Ring " + AxisNames[i], RingPoints);
+            _ticks = new LineRenderer[Ticks];
+            for (int i = 0; i < Ticks; i++) _ticks[i] = Line("Tick " + i, 2);
+            _arc = Line("Turn Arc", RingPoints);
+
+            var labelGo = new GameObject("Turn Label");
+            labelGo.transform.SetParent(transform, false);
+            _label = labelGo.AddComponent<TextMesh>();
+            _label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _label.fontSize = 64;
+            _label.characterSize = 0.004f;
+            _label.anchor = TextAnchor.LowerCenter;
+            _label.alignment = TextAlignment.Center;
+            var labelRenderer = labelGo.GetComponent<MeshRenderer>();
+            labelRenderer.sharedMaterial = _label.font.material;
+            labelRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            labelGo.SetActive(false);
+        }
+
+        void LateUpdate()
+        {
+            var held = Interaction != null ? Interaction.Held : null;
+            var axes = held != null ? RotationRules.Axes(Interaction.Level) : null;
+            for (int i = 0; i < 3; i++) _rings[i].enabled = held != null && i < axes.Length;
+            if (held == null)
+            {
+                foreach (var t in _ticks) t.enabled = false;
+                _arc.enabled = false;
+                _label.gameObject.SetActive(false);
+                return;
+            }
+
+            var center = held.transform.position;
+            float r = Mathf.Max(held.Radius * 1.25f, 0.04f);
+            int active = Interaction.ActiveAxis;
+
+            for (int i = 0; i < axes.Length; i++)
+            {
+                bool on = i == active;
+                var color = on ? AxisColors[i] * 2.2f : Color.Lerp(AxisColors[i], Color.gray, 0.5f);
+                color.a = on ? 1f : 0.3f;
+                SetColor(_rings[i], color, on ? ThickWidth : ThinWidth);
+                Basis(axes[i], out var u, out var v);
+                for (int k = 0; k < RingPoints; k++)
+                {
+                    float a = k / (float)(RingPoints - 1) * Mathf.PI * 2f;
+                    _rings[i].SetPosition(k, center + (u * Mathf.Cos(a) + v * Mathf.Sin(a)) * r);
+                }
+            }
+
+            // Ticks every 15° on the active ring; every 90° a longer one.
+            Basis(axes[active], out var au, out var av);
+            var tickColor = AxisColors[active] * 2.2f;
+            for (int k = 0; k < Ticks; k++)
+            {
+                float a = k * RotationRules.StepDegrees * Mathf.Deg2Rad;
+                var dir = au * Mathf.Cos(a) + av * Mathf.Sin(a);
+                float len = k % 6 == 0 ? 0.22f : 0.1f;
+                _ticks[k].enabled = true;
+                SetColor(_ticks[k], tickColor, ThinWidth * 1.4f);
+                _ticks[k].SetPosition(0, center + dir * r);
+                _ticks[k].SetPosition(1, center + dir * r * (1f + len));
+            }
+
+            // Arc and label while turning.
+            bool turning = Interaction.RecentlyTurned && Mathf.Abs(Interaction.TurnedDegrees) > 0.01f;
+            _arc.enabled = turning;
+            _label.gameObject.SetActive(Interaction.RecentlyTurned);
+            if (turning)
+            {
+                var fill = AxisColors[active] * 1.6f;
+                fill.a = 0.9f;
+                SetColor(_arc, fill, ThickWidth * 1.6f);
+                float total = Interaction.TurnedDegrees * Mathf.Deg2Rad;
+                for (int k = 0; k < RingPoints; k++)
+                {
+                    float a = total * k / (RingPoints - 1);
+                    _arc.SetPosition(k, center + (au * Mathf.Cos(a) + av * Mathf.Sin(a)) * r * 0.88f);
+                }
+            }
+            if (Interaction.RecentlyTurned)
+            {
+                var cam = Camera.main;
+                _label.text = $"{AxisNames[active]} {Interaction.TurnedDegrees:+0;-0;0}°";
+                _label.color = AxisColors[active];
+                _label.transform.position = center + Vector3.up * (r * 1.35f);
+                if (cam != null) _label.transform.rotation = Quaternion.LookRotation(_label.transform.position - cam.transform.position, cam.transform.up);
+            }
+        }
+
+        /// <summary>Two unit vectors spanning the plane the ring for <paramref name="axis"/> lies in.</summary>
+        static void Basis(Vector3 axis, out Vector3 u, out Vector3 v)
+        {
+            u = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
+            v = Vector3.Cross(axis, u);
+        }
+
+        static void SetColor(LineRenderer lr, Color c, float width)
+        {
+            lr.startColor = lr.endColor = c;
+            lr.widthMultiplier = width;
+        }
+
+        LineRenderer Line(string name, int points)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var lr = go.AddComponent<LineRenderer>();
+            lr.positionCount = points;
+            lr.useWorldSpace = true;
+            lr.numCapVertices = 2;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            if (_lineMaterial != null) lr.sharedMaterial = _lineMaterial;
+            lr.enabled = false;
+            return lr;
+        }
+
+        void OnDestroy()
+        {
+            if (_lineMaterial != null) Destroy(_lineMaterial);
+        }
+    }
+}

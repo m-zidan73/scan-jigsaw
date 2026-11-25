@@ -14,13 +14,13 @@ namespace ScanJigsaw.Tests
     {
         GameFlow _flow;
 
-        IEnumerator StartPuzzle(int pieces)
+        IEnumerator StartPuzzle(int pieces, RotationLevel rotation = RotationLevel.Easy)
         {
             yield return SceneManager.LoadSceneAsync("Main", LoadSceneMode.Single);
             yield return null;
             _flow = Object.FindFirstObjectByType<GameFlow>();
             var samples = ScanLibrary.ListSamples();
-            var task = _flow.StartPuzzle(samples[samples.Count - 1], pieces, true);
+            var task = _flow.StartPuzzle(samples[samples.Count - 1], pieces, true, rotation);
             float start = Time.realtimeSinceStartup;
             while (_flow.State != FlowState.Playing && Time.realtimeSinceStartup - start < 90f)
             {
@@ -57,6 +57,27 @@ namespace ScanJigsaw.Tests
             Assert.IsFalse(piece.Placed);
             Assert.Less(Vector3.Distance(spot, piece.transform.position), 1e-4f, "the piece stays where it was let go");
             Assert.AreEqual(Layers.Loose, piece.gameObject.layer, "it can be picked up again");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Step_Medium_TurnsAroundTheSelectedAxisIn15DegreeSteps()
+        {
+            yield return StartPuzzle(25, RotationLevel.Medium);
+            var interaction = Object.FindFirstObjectByType<InteractionController>();
+            var piece = _flow.Session.Pieces[1];
+            interaction.BeginHold(piece);
+            var start = piece.transform.rotation;
+            interaction.Step(2);
+            yield return new WaitForSeconds(0.2f);
+            Assert.Less(Quaternion.Angle(Quaternion.AngleAxis(30f, Vector3.up) * start, piece.transform.rotation), 0.01f, "two steps around Y");
+
+            interaction.SelectAxis(1);
+            var mid = piece.transform.rotation;
+            interaction.Step(-1);
+            yield return new WaitForSeconds(0.2f);
+            Assert.Less(Quaternion.Angle(Quaternion.AngleAxis(-15f, Vector3.right) * mid, piece.transform.rotation), 0.01f, "one step back around X");
+            Assert.AreEqual(-15f, interaction.TurnedDegrees, 1e-4f);
+            interaction.DropHeld();
         }
 
         [UnityTest, Timeout(120000)]

@@ -15,6 +15,9 @@ namespace ScanJigsaw.Game
         public Material GhostMaterial;
         public float StandRadius = 0.7f;
 
+        /// <summary>Which axes a held piece may turn around (set on the setup screen).</summary>
+        public RotationLevel Rotation = RotationLevel.Easy;
+
         /// <summary>Four views of the finished model, captured before the pieces are scattered.</summary>
         public Texture2D[] Clues;
 
