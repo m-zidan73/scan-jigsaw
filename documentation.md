@@ -51,7 +51,7 @@ The rhythm that worked was simple: **play, write a numbered list, get a batch of
 
 **Depth: the ghost and surface ride.** Placing a piece in 3D with a 2D mouse is the hardest problem in a game like this. My reasoning: players think "this piece goes *there* on the model". So instead of a depth key, a held piece slides along whatever surface is under the cursor: a faint ghost of the finished model, pieces already placed, or the table. You place in 3D by pointing at the shape.
 
-**Rotation in steps, and the number of axes as difficulty.** Free rotation with a mouse was fiddly; getting the exact angle was frustrating. Turning in 15° steps makes "right" reachable. The number of axes a piece may be turned around (1, 2 or 3) turned out to be an honest, readable difficulty setting, clearer than piece count alone. The presets are Easy (25 pieces, 1 axis), Medium (50, X and Y) and Hard (100, all three).
+**Rotation in steps, and the number of axes as difficulty.** Free rotation with a mouse was fiddly; getting the exact angle was frustrating. Turning in 15° steps makes "right" reachable. The number of axes a piece may be turned around (1, 2 or 3) turned out to be an honest, readable difficulty setting, clearer than piece count alone. The presets are Easy (25 pieces, 1 axis), Medium (50, X and Y) and Hard (100, all three). On Medium, each piece is scattered around just one of its two axes (Y or X), so it can always be solved with a single axis; see "What didn't work" for why.
 
 **The ghost only on Easy.** With the ghost visible, Medium and Hard lost their challenge. On Easy it shows from the start. On Medium it is a hint button. On Hard and with 100 pieces it isn't offered at all.
 
@@ -67,7 +67,7 @@ The rhythm that worked was simple: **play, write a numbered list, get a batch of
 
 **Floor edges.** Many real scans include ground around the object. When the game detects flat ground at the bottom of the scan, the Edges hint lights up the outer edge of that floor, which is the natural place to start, like the border of a flat jigsaw.
 
-**Onboarding by doing.** New players get a short practice puzzle (8 pieces, X and Y axes, ghost on) instead of a page of controls. A card shows one step at a time — orbit, pan, zoom, frame, pick up, carry, turn, switch axis, place, finish — and a step completes only when you actually do it. The card names your own key bindings, the piece to use glows, and the practice never touches your saved puzzle. Hints and other help get one closing card rather than a lesson, because they're there for when you're stuck, not something to learn up front.
+**Onboarding by doing.** New players get a short practice puzzle (8 pieces, X and Y axes, ghost on) instead of a page of controls. A card shows one step at a time — orbit, pan, zoom, frame, pick up, carry, turn, switch axis, place, finish — and a step completes only when you actually do it. **Next** skips a step you already know, and **Back** returns to the previous one to try it again from the start, so experienced players aren't held up and new players can repeat what they missed. The card names your own key bindings, the piece to use glows, and the practice never touches your saved puzzle. Hints and other help get one closing card rather than a lesson, because they're there for when you're stuck, not something to learn up front.
 
 **Pieces show you their textured side.** Scattered pieces, and pieces after **Tidy**, turn their textured side toward the camera. **Tidy** now lines the loose pieces up in rows in front of the camera, so none hide behind the stand. A second light, which casts no shadow, keeps turning to light the textured sides of the loose pieces, while the main light stays above and casts the shadows.
 
@@ -80,7 +80,7 @@ The rhythm that worked was simple: **play, write a numbered list, get a batch of
   - finding the model's front by mirroring its silhouette;
   - finding the scan's open border by checking which boundary edges have no neighbour piece within the seam gap;
   - finding a floor from up-facing triangles at the bottom.
-- **Tests and rendered previews.** By the end there were 177 EditMode tests and 22 PlayMode tests. The AI also wrote editor scripts that render the scene and every menu to PNG files without opening Unity, so I could see a change before I opened the Editor, and it could check its own work while my Editor had the project open.
+- **Tests and rendered previews.** By the end there were 188 EditMode tests and 24 PlayMode tests. The AI also wrote editor scripts that render the scene and every menu to PNG files without opening Unity, so I could see a change before I opened the Editor, and it could check its own work while my Editor had the project open.
 - **Parallel work.** Sound research ran as five searches at once. Four gameplay features were built by four sub-agents in separate copies of the repo, then merged.
 - **A design partner.** When I asked "brainstorm this and tell me before you act", I got concrete options with their trade-offs. Picking from those improved my own thinking more than I expected.
 - **Mostly understood me.** I'd estimate it understood about 80% of my prompts the way I meant them. It didn't take my words too literally.
@@ -108,6 +108,10 @@ The rhythm that worked was simple: **play, write a numbered list, get a batch of
 - A picked-up piece jumped to the surface behind the cursor.
 
 Each was found in play-testing, reproduced in a test, then fixed.
+
+**Medium felt harder than Hard.** On Medium, pieces often needed many back-and-forth turns: Y, then X, then Y again.
+- **Why:** each Medium piece was scattered by a turn around Y followed by a turn around X. The player turns around fixed world axes, so undoing it in two moves only works in one order (Y first, then X), and nothing on screen shows that order. Starting with X spoils the clean Y fix. Hard felt easier because its third axis, together with the snap tolerance, gives more ways to get close.
+- **What fixed it:** each Medium piece is now scattered around one axis only, Y or X, so a single axis always solves it. The 15° steps and world axes stay, so the coloured rings still match the table's directions. A test checks that every Medium scatter is a single-axis turn. Hard is unchanged for now.
 
 **Tooling friction.**
 - **Locked project:** Unity locks a project while it's open, so tests ran on a synced copy.
