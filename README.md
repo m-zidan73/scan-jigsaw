@@ -28,16 +28,24 @@ If the scene is missing or out of date, use **Tools ▸ Scan Jigsaw ▸ Build Ma
 | Esc | — | drop the piece |
 | F9 (Editor only) | place all but the last 5 pieces | same |
 
-### Rotation difficulty
+### Difficulty
 
-The setup screen sets how many axes a held piece can turn around: **Easy** 1 (Y), **Medium** 2 (Y, X), **Hard** 3 (Y, X, Z). Pieces start turned on the same 15° grid, only around those axes. Easy also shows the ghost model from the start; on Medium it starts hidden, and the ghost button in the bottom bar shows or hides it as a hint. Hard and 100-piece puzzles have no ghost and no ghost button. While holding a piece, coloured rings show the axes (X red, Y green, Z blue); the active one is bright, with a tick every 15°, and an arc and label show how far you have turned.
+The setup screen offers three presets, each saying what it means:
+
+| Preset | Pieces | Axes | Ghost |
+|---|---|---|---|
+| **Easy** | 25 | 1 axis (Y) | shown |
+| **Medium** | 50 | X and Y | on request (ghost button) |
+| **Hard** | 100 | X, Y and Z | none |
+
+**Advanced** opens separate rows for the piece count and the axes; a mix that isn't a preset shows as "Custom". The axes are the ones a held piece can turn around. Pieces start turned on the same 15° grid, only around those axes. Easy also shows the ghost model from the start; on Medium it starts hidden, and the ghost button in the bottom bar shows or hides it as a hint. Hard and 100-piece puzzles have no ghost and no ghost button. While holding a piece, coloured rings show the axes (X red, Y green, Z blue); the active one is bright, with a tick every 15°, and an arc and label show how far you have turned.
 
 ### Help with depth and placement
 
 - **Surface ride:** a held piece rides on whatever is under the cursor: the see-through ghost of the model, pieces already placed, or the table. A thin line and a soft drop shadow show where it would land.
 - **Ghost:** the ghost shows the whole shape on the stand, so you place pieces by pointing at the right spot; a held piece sits in its surface rather than on top of it. It is on from the start only on Easy; on Medium the ghost button toggles it. Hard and 100-piece puzzles have no ghost. Hidden, it stays invisible but still catches pieces.
 - **Two-step hint:** near its slot, the slot glows softly. Very close and roughly aligned, it glows brightly and pulls the piece in like a magnet. The piece then snaps home with a glowing outline and a ripple of light through the model.
-- **Clues:** 3 to 5 photos of the finished model (more for more detailed scans), all of the model's front (where the main texture is) from different angles, heights and distances, including close-ups, on cards you can drag around and click to enlarge.
+- **Clues:** 3 to 5 photos of the finished model (more for more detailed scans), all of the model's front (where the main texture is) from different angles, heights and distances, including close-ups, on cards you can drag around and click to enlarge. Scrolling over a card zooms its photo in and out around the cursor; the camera stays put.
 - **Pieces:** the front shows the scan; the back is plain, very dark card.
 
 ## How the cutter works

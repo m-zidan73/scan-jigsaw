@@ -1,0 +1,79 @@
+using System.IO;
+using ScanJigsaw.UI;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace ScanJigsaw.Editor
+{
+    /// <summary>
+    /// Renders the setup screen (Advanced closed and open) and the in-game HUD to PNGs in
+    /// <see cref="CutPreview.OutDir"/>, so layouts can be checked without opening the Editor.
+    /// Batch mode: -executeMethod ScanJigsaw.Editor.UiPreview.RenderUi (exits by itself).
+    /// </summary>
+    public static class UiPreview
+    {
+        public static void RenderUi()
+        {
+            int code = 0;
+            try
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+                var camGo = new GameObject("UI Camera");
+                var cam = camGo.AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.3f, 0.2f, 0.15f);
+                var rt = new RenderTexture(1920, 1080, 24);
+                cam.targetTexture = rt;
+
+                // An inactive GameFlow: the screens only need it for their button callbacks.
+                var flowGo = new GameObject("Flow");
+                flowGo.SetActive(false);
+                var flow = flowGo.AddComponent<GameFlow>();
+
+                var setup = MakeCanvas(cam);
+                var screen = DifficultyScreen.Build(setup.transform, flow);
+                Shoot(cam, rt, "ui_setup.png");
+                typeof(DifficultyScreen).GetMethod("ToggleAdvanced", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Invoke(screen, null);
+                Shoot(cam, rt, "ui_setup_advanced.png");
+                Object.DestroyImmediate(setup.gameObject);
+
+                var hudCanvas = MakeCanvas(cam);
+                Hud.Build(hudCanvas.transform, flow);
+                Shoot(cam, rt, "ui_hud.png");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                code = 1;
+            }
+            EditorApplication.Exit(code);
+        }
+
+        static Canvas MakeCanvas(Camera cam)
+        {
+            var c = UiFactory.CreateCanvas("Preview Canvas", 0);
+            c.renderMode = RenderMode.ScreenSpaceCamera;
+            c.worldCamera = cam;
+            c.planeDistance = 1f;
+            return c;
+        }
+
+        static void Shoot(Camera cam, RenderTexture rt, string file)
+        {
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            Directory.CreateDirectory(CutPreview.OutDir);
+            File.WriteAllBytes(Path.Combine(CutPreview.OutDir, file), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            Debug.Log("[Preview] wrote " + file);
+        }
+    }
+}

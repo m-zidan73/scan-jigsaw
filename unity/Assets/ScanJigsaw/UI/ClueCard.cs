@@ -4,8 +4,11 @@ using UnityEngine.UI;
 
 namespace ScanJigsaw.UI
 {
-    /// <summary>One clue photo. Drag it anywhere on screen; click it to enlarge or shrink; × hides it.</summary>
-    public sealed class ClueCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    /// <summary>
+    /// One clue photo. Drag it anywhere on screen; click it to enlarge or shrink; scroll over it to
+    /// zoom the photo in and out around the cursor (the camera doesn't move meanwhile); × hides it.
+    /// </summary>
+    public sealed class ClueCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler, IScrollHandler
     {
         public const float BaseSize = 260f;
 
@@ -14,6 +17,9 @@ namespace ScanJigsaw.UI
         Canvas _canvas;
         bool _dragging;
         bool _big;
+        RawImage _photo;
+        float _zoom = 1f;
+        const float ZoomStep = 1.25f;
 
         public static ClueCard Create(Transform parent, Texture2D texture, Vector2 startPos, string title)
         {
@@ -38,6 +44,7 @@ namespace ScanJigsaw.UI
             lrt.offsetMax = new Vector2(-40f, 0f);
 
             var card = frame.gameObject.AddComponent<ClueCard>();
+            card._photo = image;
             var close = UiFactory.Button(frame.transform, "×", () => card.gameObject.SetActive(false), 24);
             UiFactory.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-4f, -4f), new Vector2(26f, 26f));
             return card;
@@ -71,6 +78,17 @@ namespace ScanJigsaw.UI
             _rt.localScale = Vector3.one * (_big ? 2f : 1f);
             transform.SetAsLastSibling();
             ClampToScreen();
+        }
+
+        public void OnScroll(PointerEventData e)
+        {
+            if (_photo == null || e.scrollDelta.y == 0f) return;
+            var prt = _photo.rectTransform;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(prt, e.position, e.pressEventCamera, out var local)) return;
+            var r = prt.rect;
+            var cursor01 = new Vector2(Mathf.InverseLerp(r.xMin, r.xMax, local.x), Mathf.InverseLerp(r.yMin, r.yMax, local.y));
+            _zoom = ClueZoom.ClampZoom(_zoom * (e.scrollDelta.y > 0f ? ZoomStep : 1f / ZoomStep));
+            _photo.uvRect = ClueZoom.Zoom(_photo.uvRect, _zoom, cursor01);
         }
 
         void ClampToScreen()
