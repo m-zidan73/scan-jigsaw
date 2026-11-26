@@ -107,5 +107,8 @@ namespace ScanJigsaw.Game
         // ---- wrong-spot wobble ----
         /// <summary>Drops right by the slot but turned the wrong way (each one wobbles). For a later star rating.</summary>
         public int WrongDrops;
+
+        // Snap combo: the longest run of snaps in a row in this puzzle (set by SnapCombo).
+        public int BestStreak;
     }
 }

@@ -30,13 +30,19 @@ namespace ScanJigsaw.FX
         }
 
         /// <summary>Shows a glowing outline around the renderer's mesh that fades out over <paramref name="seconds"/>.</summary>
-        public static void FlashOutline(MonoBehaviour host, Renderer r, Material outline, float seconds)
+        public static void FlashOutline(MonoBehaviour host, Renderer r, Material outline, float seconds) =>
+            FlashOutline(host, r, outline, seconds, 1f);
+
+        /// <summary>Same flash, brighter by <paramref name="strength"/> (1 = normal; used by snap combos).</summary>
+        public static void FlashOutline(MonoBehaviour host, Renderer r, Material outline, float seconds, float strength)
         {
             if (host == null || r == null || outline == null) return;
-            host.StartCoroutine(Flash(r, outline, seconds));
+            host.StartCoroutine(Flash(r, outline, seconds, strength));
         }
 
-        static IEnumerator Flash(Renderer r, Material outline, float seconds)
+        static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
+
+        static IEnumerator Flash(Renderer r, Material outline, float seconds, float strength)
         {
             var filter = r.GetComponent<MeshFilter>();
             if (filter == null) yield break;
@@ -47,6 +53,7 @@ namespace ScanJigsaw.FX
             mr.sharedMaterial = outline;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var block = new MaterialPropertyBlock();
+            if (outline.HasProperty(OutlineColorId)) block.SetColor(OutlineColorId, outline.GetColor(OutlineColorId) * strength);
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
                 // Quick rise, slow fade. The piece's own rim glow pulses with the hull, so the
@@ -55,7 +62,7 @@ namespace ScanJigsaw.FX
                 float fade = k < 0.15f ? k / 0.15f : 1f - (k - 0.15f) / 0.85f;
                 block.SetFloat(FadeId, fade);
                 mr.SetPropertyBlock(block);
-                SetGlow(r, 2.5f * fade);
+                SetGlow(r, 2.5f * strength * fade);
                 yield return null;
             }
             SetGlow(r, 0f);

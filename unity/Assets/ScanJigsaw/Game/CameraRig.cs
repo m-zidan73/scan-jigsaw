@@ -50,7 +50,7 @@ namespace ScanJigsaw.Game
             var e = transform.eulerAngles;
             _yaw = _targetYaw = e.y;
             _pitch = _targetPitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), MinPitch, MaxPitch);
-            _targetPos = transform.position;
+            _targetPos = transform.position - _nudgeApplied;
         }
 
         public void BeginOrbit(Vector3 pivot)
@@ -115,8 +115,9 @@ namespace ScanJigsaw.Game
             float dt = Time.unscaledDeltaTime;
             _yaw = CameraMath.DampAngle(_yaw, _targetYaw, Sharpness, dt);
             _pitch = CameraMath.DampAngle(_pitch, _targetPitch, Sharpness, dt);
-            var pos = CameraMath.Damp(transform.position, _targetPos, Sharpness, dt);
-            transform.SetPositionAndRotation(pos, Quaternion.Euler(_pitch, _yaw, 0f));
+            var pos = CameraMath.Damp(transform.position - _nudgeApplied, _targetPos, Sharpness, dt);
+            _nudgeApplied = NudgeOffset();
+            transform.SetPositionAndRotation(pos + _nudgeApplied, Quaternion.Euler(_pitch, _yaw, 0f));
             if (_orbiting)
             {
                 float d = Vector3.Distance(pos, _pivot);
@@ -140,5 +141,21 @@ namespace ScanJigsaw.Game
             go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go.transform;
         }
+
+        // Snap nudge: a short push toward a point (see CameraNudge), added on top of the smoothed
+        // pose. LateUpdate takes the last offset off before smoothing, so orbit, pan, zoom and
+        // the rig's real position never see it, and it ends at exactly zero.
+        Vector3 _nudgeApplied, _nudgeFull;
+        float _nudgeStart = -10f;
+
+        /// <summary>Pushes the camera toward <paramref name="towardPoint"/> by <paramref name="strength"/> of the distance, then eases back.</summary>
+        public void Nudge(Vector3 towardPoint, float strength)
+        {
+            if (Time.unscaledTime - _nudgeStart < CameraNudge.TotalSeconds) return; // one at a time, no jumps
+            _nudgeStart = Time.unscaledTime;
+            _nudgeFull = CameraNudge.Offset(transform.position - _nudgeApplied, towardPoint, strength, CameraNudge.InSeconds);
+        }
+
+        Vector3 NudgeOffset() => _nudgeFull * CameraNudge.Curve(Time.unscaledTime - _nudgeStart);
     }
 }

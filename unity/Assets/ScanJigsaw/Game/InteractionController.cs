@@ -103,6 +103,7 @@ namespace ScanJigsaw.Game
             gameObject.AddComponent<RotationGuide>().Interaction = this;
             gameObject.AddComponent<DropShadow>().Interaction = this;
             gameObject.AddComponent<WrongSpotFeedback>().Interaction = this;
+            gameObject.AddComponent<SnapCombo>().Interaction = this;
         }
 
         void Update()
