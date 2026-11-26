@@ -48,6 +48,14 @@ namespace ScanJigsaw.Tests
             var rig = Object.FindFirstObjectByType<CameraRig>();
             var interaction = Object.FindFirstObjectByType<InteractionController>();
 
+            // Next skips a step, Back returns to it.
+            _flow.Tutorial.GoNext();
+            Assert.AreEqual(TutorialStep.Pan, _flow.Tutorial.Progress.Step);
+            Assert.AreEqual(TutorialProgress.Card(TutorialStep.Pan).title, _flow.Tutorial.Title);
+            _flow.Tutorial.GoBack();
+            Assert.AreEqual(TutorialStep.Orbit, _flow.Tutorial.Progress.Step);
+            Assert.AreEqual(TutorialProgress.Card(TutorialStep.Orbit).title, _flow.Tutorial.Title);
+
             rig.BeginOrbit(session.ModelBounds.center);
             for (int i = 0; i < 30; i++) rig.Orbit(new Vector2(10f, 0f)); // 0.2 deg per pixel: 60 deg
             rig.EndOrbit();

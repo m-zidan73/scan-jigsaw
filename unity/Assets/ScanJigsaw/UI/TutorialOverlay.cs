@@ -19,6 +19,7 @@ namespace ScanJigsaw.UI
         GameFlow _flow;
         Image _card;
         Text _title, _input, _counter;
+        Button _back, _next;
         GameObject _done;
         Text _doneText;
 
@@ -41,7 +42,7 @@ namespace ScanJigsaw.UI
             overlay._flow = flow;
 
             var card = UiFactory.Panel(root, UiFactory.PanelColor, "Tutorial Card");
-            UiFactory.Place(card.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(900f, 150f));
+            UiFactory.Place(card.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(900f, 170f));
             overlay._card = card;
             overlay._title = UiFactory.Label(card.transform, "", 34, TextAnchor.MiddleLeft, "Title");
             overlay._title.fontStyle = FontStyle.Bold;
@@ -51,12 +52,18 @@ namespace ScanJigsaw.UI
             UiFactory.Place(overlay._counter.rectTransform, new Vector2(1f, 1f), new Vector2(-170f, -18f), new Vector2(170f, 40f));
             overlay._counter.rectTransform.pivot = new Vector2(1f, 1f);
             overlay._input = UiFactory.Label(card.transform, "", 25, TextAnchor.UpperLeft, "Input");
-            UiFactory.Place(overlay._input.rectTransform, new Vector2(0f, 1f), new Vector2(28f, -66f), new Vector2(700f, 74f));
+            UiFactory.Place(overlay._input.rectTransform, new Vector2(0f, 1f), new Vector2(28f, -66f), new Vector2(570f, 96f)); // clear of the buttons on the right
             overlay._input.rectTransform.pivot = new Vector2(0f, 1f);
             var skip = UiFactory.Button(card.transform, "Skip", flow.EndTutorial, 22);
             UiFactory.Place((RectTransform)skip.transform, new Vector2(1f, 1f), new Vector2(-16f, -14f), new Vector2(130f, 46f));
             ((RectTransform)skip.transform).pivot = new Vector2(1f, 1f);
             Tooltip.Attach(skip.gameObject, () => "Leave the tutorial (you can start it again from the start screen)");
+            overlay._back = UiFactory.Button(card.transform, "Back", overlay.GoBack, 22);
+            UiFactory.Place((RectTransform)overlay._back.transform, new Vector2(1f, 0f), new Vector2(-154f, 14f), new Vector2(130f, 46f));
+            Tooltip.Attach(overlay._back.gameObject, () => "Go back to the previous step", TooltipSide.Above);
+            overlay._next = UiFactory.Button(card.transform, "Next", overlay.GoNext, 22);
+            UiFactory.Place((RectTransform)overlay._next.transform, new Vector2(1f, 0f), new Vector2(-16f, 14f), new Vector2(130f, 46f));
+            Tooltip.Attach(overlay._next.gameObject, () => "Skip this step", TooltipSide.Above);
 
             var done = UiFactory.Panel(root, UiFactory.PanelColor, "Tutorial Done");
             UiFactory.Place(done.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640f, 320f));
@@ -166,6 +173,26 @@ namespace ScanJigsaw.UI
             _title.text = title;
             _input.text = input;
             _counter.text = $"Step {Progress.Number} of {TutorialProgress.StepCount}";
+            if (_back != null) _back.interactable = Progress.CanGoBack;
+        }
+
+        /// <summary>Back button: the previous step, from the start.</summary>
+        public void GoBack()
+        {
+            if (Progress == null || !Progress.CanGoBack) return;
+            _flashUntil = 0f;
+            Progress.Back();
+            ShowCard();
+        }
+
+        /// <summary>Next button: skip this step (the last one leads to the end card).</summary>
+        public void GoNext()
+        {
+            if (Progress == null || Progress.Finished) return;
+            _flashUntil = 0f;
+            Progress.Next();
+            if (Progress.Finished) ShowEnd();
+            else ShowCard();
         }
 
         void Update()

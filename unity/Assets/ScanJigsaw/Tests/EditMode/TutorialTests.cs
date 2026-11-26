@@ -26,6 +26,36 @@ namespace ScanJigsaw.Tests
         }
 
         [Test]
+        public void Next_SkipsAStep_AndBack_ReturnsToThePreviousOne()
+        {
+            var t = new TutorialProgress();
+            Assert.IsFalse(t.CanGoBack, "nothing before the first step");
+            t.Report(TutorialEvent.Orbit, 30f);
+            t.Next();
+            Assert.AreEqual(TutorialStep.Pan, t.Step);
+            Assert.IsTrue(t.CanGoBack);
+            t.Back();
+            Assert.AreEqual(TutorialStep.Orbit, t.Step);
+            Assert.IsFalse(t.Report(TutorialEvent.Orbit, 30f), "going back starts the step afresh, earlier progress doesn't count");
+            Assert.IsTrue(t.Report(TutorialEvent.Orbit, 10f));
+            t.Back();
+            t.Back();
+            Assert.AreEqual(TutorialStep.Orbit, t.Step, "never before the first step");
+
+            var z = At(TutorialStep.Zoom);
+            z.Report(TutorialEvent.Zoom, 1f);
+            z.Back();
+            z.Next();
+            Assert.IsFalse(z.Report(TutorialEvent.Zoom, -1f), "a zoom from before doesn't carry over");
+
+            var f = At(TutorialStep.Finish);
+            f.Next();
+            Assert.IsTrue(f.Finished, "skipping the last step ends the tutorial");
+            f.Back();
+            Assert.IsTrue(f.Finished, "no going back from the end card");
+        }
+
+        [Test]
         public void Orbit_NeedsFortyDegrees()
         {
             var t = new TutorialProgress();

@@ -48,7 +48,7 @@ namespace ScanJigsaw.Game
                 (TutorialStep.Snap, TutorialEvent.Snap) => true,
                 _ => false,
             };
-            if (done) Step++;
+            if (done) Go(Step + 1);
             return done;
         }
 
@@ -66,10 +66,31 @@ namespace ScanJigsaw.Game
             return _zoomIn && _zoomOut;
         }
 
-        /// <summary>Moves to the next step without doing it (tests).</summary>
-        public void Debug_Advance()
+        /// <summary>True when there is a step before this one to go back to (not from the end card).</summary>
+        public bool CanGoBack => Step > TutorialStep.Orbit && !Finished;
+
+        /// <summary>Skips ahead to the next step without doing this one (from the last step, ends the tutorial).</summary>
+        public void Next()
         {
-            if (!Finished) Step++;
+            if (!Finished) Go(Step + 1);
+        }
+
+        /// <summary>Goes back to the previous step, to do it again from the start.</summary>
+        public void Back()
+        {
+            if (CanGoBack) Go(Step - 1);
+        }
+
+        /// <summary>Moves to the next step without doing it (tests).</summary>
+        public void Debug_Advance() => Next();
+
+        /// <summary>Every step starts from scratch, also when it is revisited.</summary>
+        void Go(TutorialStep step)
+        {
+            Step = step;
+            _orbit = _pan = 0f;
+            _zoomIn = _zoomOut = _switched = false;
+            _turns = 0;
         }
 
         /// <summary>The card for a step: a short title and the input that does it, in the player's current keys.</summary>
