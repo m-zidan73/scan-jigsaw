@@ -30,6 +30,15 @@ namespace ScanJigsaw.Tests
             Assert.AreEqual(FlowState.Playing, _flow.State);
         }
 
+        IEnumerator Restart()
+        {
+            var task = _flow.RestartAsync();
+            float start = Time.realtimeSinceStartup;
+            while (!task.IsCompleted && Time.realtimeSinceStartup - start < 90f) yield return null;
+            if (task.IsFaulted) Assert.Fail(task.Exception.GetBaseException().ToString());
+            Assert.AreEqual(FlowState.Playing, _flow.State);
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator Tidy_DuringSnapGlide_PieceStillPlaces()
         {
@@ -123,7 +132,7 @@ namespace ScanJigsaw.Tests
             var task = _flow.StartPuzzle(statue, 25, true);
             float start = Time.realtimeSinceStartup;
             while (_flow.State != FlowState.Playing && Time.realtimeSinceStartup - start < 90f) yield return null;
-            var edges = _flow.Session.EdgePieceIds;
+            var edges = _flow.Session.EdgeHintIds;
             Assert.Greater(edges.Count, 0);
             _flow.ShowEdges();
             yield return null;
@@ -131,6 +140,33 @@ namespace ScanJigsaw.Tests
             Assert.Greater(shown, 0);
             Assert.LessOrEqual(shown, Mathf.CeilToInt(edges.Count * 0.4f), "only part of the edge is revealed");
             foreach (var p in _flow.ShownEdges) Assert.IsTrue(edges.Contains(p.Id));
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator StarterPieces_LieInFront_WithTheirSlotsOutlined()
+        {
+            yield return StartPuzzle(25);
+            var session = _flow.Session;
+            Assert.That(session.StarterIds.Count, Is.InRange(1, StarterPieces.Max));
+            var front = new Vector2(session.ToCamera.x, session.ToCamera.z).normalized;
+            foreach (var p in session.Pieces)
+            {
+                if (!session.StarterIds.Contains(p.Id)) continue;
+                var at = new Vector2(p.transform.position.x, p.transform.position.z);
+                Assert.Greater(Vector2.Dot(at.normalized, front), 0.6f, $"starter {p.Id} lies at the front of the table"); // five pieces span about ±45° of the first ring
+            }
+            var marks = session.GetComponent<StarterMarks>();
+            Assert.IsNotNull(marks);
+            Assert.AreEqual(session.StarterIds.Count, marks.Pieces.Count, "each starter slot is outlined on the stand");
+            Assert.IsTrue(marks.Glowing, "the start-here glow is on");
+
+            var first = marks.Pieces[0];
+            session.MarkPlaced(first, first.SlotPosition);
+            yield return null;
+            int hidden = 0;
+            foreach (var lr in session.GetComponentsInChildren<LineRenderer>(true))
+                if (lr.name == StarterMarks.MarkName && !lr.enabled) hidden++;
+            Assert.AreEqual(1, hidden, "placing a starter hides its outline, and only its own");
         }
 
         [UnityTest, Timeout(120000)]
@@ -189,13 +225,15 @@ namespace ScanJigsaw.Tests
         {
             yield return StartPuzzle(25);
             var before = _flow.Session.Clues;
-            _flow.Restart();
-            yield return null;
+            int seed = _flow.Seed;
+            yield return Restart();
             CollectionAssert.AreEqual(before, _flow.Session.Clues, "same finished-model photos, not a re-render with old pieces around");
             Assert.IsTrue(before[0] != null, "the photos survive the restart");
+            Assert.AreNotEqual(seed, _flow.Seed, "a restart cuts the scan anew");
+            Assert.AreEqual(25, _flow.Session.Total);
         }
 
-        [UnityTest, Timeout(180000)]
+        [UnityTest, Timeout(300000)]
         public IEnumerator RestartAndMenu_DoNotPileUpMeshes()
         {
             yield return StartPuzzle(25);
@@ -203,8 +241,7 @@ namespace ScanJigsaw.Tests
             int afterFirst = Resources.FindObjectsOfTypeAll<Mesh>().Length;
             for (int i = 0; i < 3; i++)
             {
-                _flow.Restart();
-                yield return null;
+                yield return Restart();
                 yield return null;
             }
             int afterRestarts = Resources.FindObjectsOfTypeAll<Mesh>().Length;

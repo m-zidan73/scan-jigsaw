@@ -26,6 +26,10 @@ namespace ScanJigsaw.Game
             session.ToCamera = toCamera ?? (cam != null ? -cam.transform.forward : Vector3.zero);
             session.GhostMaterial = fx.Ghost;
             session.EdgePieceIds = EdgeFinder.EdgePieces(cut);
+            var floor = FloorFinder.Find(cut);
+            session.HasFloor = floor.HasFloor;
+            session.FloorRimIds = floor.RimPieceIds;
+            session.StarterIds = ChooseStarters(cut, session.ToCamera);
             var ghostRoot = new GameObject("Ghost").transform;
             ghostRoot.SetParent(root.transform, false);
 
@@ -84,8 +88,31 @@ namespace ScanJigsaw.Game
                 session.Clues = ClueCapture.Capture(bounds, 1 << Layers.Loose, views);
                 session.ClueTitles = System.Array.ConvertAll(views, v => v.Title);
             }
-            if (scatter) Scatter(session, seed);
+            if (scatter)
+            {
+                Scatter(session, seed);
+                StarterMarks.Create(session);
+            }
             return session;
+        }
+
+        /// <summary>Ids of the starter pieces: neighbouring base pieces on the camera's side (see <see cref="StarterPieces"/>).</summary>
+        static List<int> ChooseStarters(CutResult cut, Vector3 toCamera)
+        {
+            var bottoms = new float[cut.Pieces.Count];
+            var centres = new Vector2[cut.Pieces.Count];
+            for (int i = 0; i < cut.Pieces.Count; i++)
+            {
+                var pm = cut.Pieces[i];
+                float min = float.MaxValue;
+                foreach (var v in pm.Mesh.Positions) min = Mathf.Min(min, v.y);
+                bottoms[i] = pm.Centroid.y + min;
+                centres[i] = new Vector2(pm.Centroid.x, pm.Centroid.z);
+            }
+            var ids = new List<int>();
+            foreach (int i in StarterPieces.Choose(bottoms, centres, new Vector2(toCamera.x, toCamera.z), cut.ModelSize))
+                ids.Add(cut.Pieces[i].Id);
+            return ids;
         }
 
         /// <summary>Lays every loose piece on the table around the stand, turned randomly around the axes the difficulty allows.</summary>
@@ -104,11 +131,23 @@ namespace ScanJigsaw.Game
         public static List<(PieceView piece, Vector3 position, Quaternion rotation)> ScatterPoses(PuzzleSession session, int seed, bool keepRotation)
         {
             var loose = new List<PieceView>();
+            var starters = new List<PieceView>();
             // Pieces on the Placed layer are gliding home after a snap; leave them alone.
-            foreach (var p in session.Pieces) if (!p.Placed && p.gameObject.layer != Layers.Placed) loose.Add(p);
+            foreach (var p in session.Pieces)
+                if (!p.Placed && p.gameObject.layer != Layers.Placed)
+                    (session.StarterIds.Contains(p.Id) ? starters : loose).Add(p);
+            // Starter pieces first, in a row at the front of the table; the rest scatter around them.
+            var starterRadii = new List<float>(starters.Count);
+            foreach (var p in starters) starterRadii.Add(FootprintRadius(p));
+            var front = new Vector2(session.ToCamera.x, session.ToCamera.z);
+            var row = ScatterLayout.FrontRow(starterRadii, session.StandRadius, front);
+            var reserved = new List<(Vector2, float)>(row.Count);
+            for (int i = 0; i < row.Count; i++) reserved.Add((row[i], starterRadii[i]));
             var radii = new List<float>(loose.Count);
             foreach (var p in loose) radii.Add(FootprintRadius(p));
-            var spots = ScatterLayout.Positions(radii, session.StandRadius, seed);
+            var spots = ScatterLayout.Positions(radii, session.StandRadius, seed, reserved);
+            loose.InsertRange(0, starters);
+            spots.InsertRange(0, row);
             var rng = new System.Random(seed * 7919 + 1);
             var result = new List<(PieceView, Vector3, Quaternion)>(loose.Count);
             for (int i = 0; i < loose.Count; i++)

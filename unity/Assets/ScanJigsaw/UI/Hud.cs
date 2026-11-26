@@ -6,19 +6,28 @@ namespace ScanJigsaw.UI
 {
     /// <summary>
     /// In-game bar: Menu, "placed / total" with a progress bar, and the timer at the top;
-    /// Clues, Hint, Tidy, Restart (with a confirm) and the ghost button at the bottom. Also hosts
-    /// the clue cards. The ghost button shows or hides the ghost model and lights up while it is
-    /// shown; it is hidden on Hard and with 100 pieces, where there is no ghost.
+    /// Clues, Tidy and Restart (with a confirm) at the bottom. Clues opens a small menu with
+    /// every kind of help in one place: the photos, Hint, Edges (the floor's edge when the scan
+    /// stands on scanned ground) and the ghost. The ghost item lights up while the ghost shows
+    /// and is left out on Hard and with 100 pieces, where there is no ghost. Also hosts the clue
+    /// cards and a short message line under the top bar.
     /// </summary>
     public sealed class Hud : MonoBehaviour
     {
-        Text _count, _timer;
+        Text _count, _timer, _toast, _edgesLabel;
         RectTransform _fill;
         GameObject _confirm;
-        Image _ghostButton;
+        Image _ghostButton, _photosButton, _cluesButton;
         Button _edgesButton;
+        float _toastUntil, _toastSeconds;
         public ClueTray Clues { get; private set; }
         public PuzzleSession Session { get; set; }
+
+        /// <summary>The menu the Clues button opens.</summary>
+        public GameObject ClueMenu { get; private set; }
+
+        /// <summary>The message line's current text ("" when nothing shows).</summary>
+        public string ToastText => _toast != null && _toast.gameObject.activeSelf ? _toast.text : "";
 
         public static Hud Build(Transform canvas, GameFlow flow)
         {
@@ -48,37 +57,68 @@ namespace ScanJigsaw.UI
             hud._timer = UiFactory.Label(top.transform, "00:00", 30, TextAnchor.MiddleRight);
             UiFactory.Place(hud._timer.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(130f, 50f));
 
+            hud._toast = UiFactory.Label(root, "", 26, TextAnchor.MiddleCenter, "Message");
+            UiFactory.Place(hud._toast.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(1100f, 44f));
+            hud._toast.gameObject.SetActive(false);
+
+            // Bottom bar: Clues (opens the help menu), Tidy, Restart.
             var bottom = UiFactory.Panel(root, UiFactory.PanelColor, "Bottom Bar");
-            UiFactory.Place(bottom.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(914f, 84f));
-            string[] labels = { "Clues", "Hint", "Tidy", "Edges", "Restart" };
-            System.Action[] actions = { () => hud.Clues.Toggle(), flow.Hint, flow.Tidy, flow.ShowEdges, () => hud._confirm.SetActive(true) };
+            UiFactory.Place(bottom.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(502f, 84f));
+            string[] labels = { "Clues", "Tidy", "Restart" };
+            System.Action[] actions = { hud.ToggleClueMenu, flow.Tidy, () => hud._confirm.SetActive(true) };
             System.Func<string>[] tips =
             {
-                () => "Photos of the finished model",
-                () => "Press again for more help: the piece, then its slot, then its rotation. Each hint adds time.",
+                () => "Help: photos, hints, edges and the ghost",
                 () => "Spread the loose pieces out, fronts facing you",
-                () => hud.Session != null && hud.Session.EdgePieceIds.Count > 0
-                    ? "Light up some of the pieces on the scan's open edge"
-                    : "This scan has no open edge",
-                () => "Start this puzzle over",
+                () => "Start over with a freshly cut puzzle",
             };
             for (int i = 0; i < labels.Length; i++)
             {
                 var b = UiFactory.Button(bottom.transform, labels[i], actions[i], 28);
                 UiFactory.Place((RectTransform)b.transform, new Vector2(0f, 0.5f), new Vector2(16f + i * 162f, 0f), new Vector2(150f, 60f));
                 Tooltip.Attach(b.gameObject, tips[i], TooltipSide.Above);
-                if (i == 1) hud.HintLabel = b.GetComponentInChildren<Text>();
-                if (i == 3) hud._edgesButton = b;
+                if (i == 0) hud._cluesButton = b.GetComponent<Image>();
             }
-            var ghost = UiFactory.IconButton(bottom.transform, UiFactory.GhostIcon(), "Ghost",
-                () => { if (hud.Session != null) hud.Session.GhostVisible = !hud.Session.GhostVisible; });
-            UiFactory.Place((RectTransform)ghost.transform, new Vector2(0f, 0.5f), new Vector2(16f + 5 * 162f, 0f), new Vector2(72f, 60f));
+
+            // The Clues menu, a column above the Clues button.
+            var clueMenu = UiFactory.Panel(bottom.transform, UiFactory.PanelColor, "Clue Menu");
+            var menuRt = clueMenu.rectTransform;
+            menuRt.anchorMin = menuRt.anchorMax = new Vector2(0f, 1f);
+            menuRt.pivot = new Vector2(0f, 0f);
+            menuRt.anchoredPosition = new Vector2(0f, 8f);
+            menuRt.sizeDelta = new Vector2(262f, 4 * 64f + 24f);
+            hud.ClueMenu = clueMenu.gameObject;
+            Button Item(int row, string label, System.Action action, System.Func<string> tip)
+            {
+                var b = UiFactory.Button(clueMenu.transform, label, action, 26);
+                var rt = (RectTransform)b.transform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.anchoredPosition = new Vector2(0f, -12f - row * 64f);
+                rt.sizeDelta = new Vector2(230f, 56f);
+                Tooltip.Attach(b.gameObject, tip, TooltipSide.Left);
+                return b;
+            }
+            hud._photosButton = Item(0, "Photos", () => hud.Clues.Toggle(), () => "Photos of the finished model").GetComponent<Image>();
+            var hint = Item(1, "Hint", flow.Hint, () => "Press again for more help: the piece, then its slot, then its rotation. Each hint adds time.");
+            hud.HintLabel = hint.GetComponentInChildren<Text>();
+            hud._edgesButton = Item(2, "Edges", flow.ShowEdges, () => hud.EdgesTip());
+            hud._edgesLabel = hud._edgesButton.GetComponentInChildren<Text>();
+            var ghost = Item(3, "     Ghost", () => { if (hud.Session != null) hud.Session.GhostVisible = !hud.Session.GhostVisible; },
+                () => "Show or hide the ghost model");
+            ghost.gameObject.name = "Ghost Button";
+            var icon = new GameObject("Icon", typeof(RectTransform), typeof(RawImage));
+            icon.transform.SetParent(ghost.transform, false);
+            var raw = icon.GetComponent<RawImage>();
+            raw.texture = UiFactory.GhostIcon();
+            raw.raycastTarget = false;
+            UiFactory.Place((RectTransform)icon.transform, new Vector2(0f, 0.5f), new Vector2(30f, 3f), new Vector2(36f, 36f));
             hud._ghostButton = ghost.GetComponent<Image>();
-            Tooltip.Attach(ghost.gameObject, () => "Show or hide the ghost model", TooltipSide.Above);
+            clueMenu.gameObject.SetActive(false);
 
             var confirm = UiFactory.Panel(root, UiFactory.PanelColor, "Restart Confirm");
             UiFactory.Place(confirm.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 220f));
-            var q = UiFactory.Label(confirm.transform, "Restart this puzzle? Placed pieces go back to the table.", 26);
+            var q = UiFactory.Label(confirm.transform, "Restart with a new cut? Every piece goes back to the table.", 26);
             UiFactory.Place(q.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(480f, 90f));
             var yes = UiFactory.Button(confirm.transform, "Restart", () => { hud._confirm.SetActive(false); flow.Restart(); }, 26);
             UiFactory.Place((RectTransform)yes.transform, new Vector2(0.5f, 0f), new Vector2(-110f, 24f), new Vector2(190f, 58f));
@@ -89,8 +129,36 @@ namespace ScanJigsaw.UI
             return hud;
         }
 
+        /// <summary>Opens or closes the Clues menu.</summary>
+        public void ToggleClueMenu()
+        {
+            ClueMenu.SetActive(!ClueMenu.activeSelf);
+            Tooltip.Hide();
+        }
+
+        /// <summary>Shows <paramref name="text"/> under the top bar for a few seconds, fading out at the end.</summary>
+        public void Toast(string text, float seconds)
+        {
+            _toast.text = text;
+            _toast.gameObject.SetActive(true);
+            _toastSeconds = seconds;
+            _toastUntil = Time.unscaledTime + seconds;
+        }
+
+        string EdgesTip()
+        {
+            if (Session == null || Session.EdgeHintIds.Count == 0) return "This scan has no open edge";
+            return Session.HasFloor ? "Light up some of the pieces on the edge of the floor" : "Light up some of the pieces on the scan's open edge";
+        }
+
         void Update()
         {
+            if (_toast.gameObject.activeSelf)
+            {
+                float left = _toastUntil - Time.unscaledTime;
+                if (left <= 0f) _toast.gameObject.SetActive(false);
+                else _toast.color = new Color(UiFactory.TextColor.r, UiFactory.TextColor.g, UiFactory.TextColor.b, Mathf.Clamp01(left / Mathf.Min(1f, _toastSeconds)));
+            }
             if (Session == null) return;
             _count.text = $"{Session.PlacedCount} / {Session.Total}";
             _fill.anchorMax = new Vector2(Session.Total > 0 ? (float)Session.PlacedCount / Session.Total : 0f, 1f);
@@ -98,7 +166,13 @@ namespace ScanJigsaw.UI
             bool ghostAllowed = RotationRules.GhostAllowed(Session.Rotation, Session.Total);
             if (_ghostButton.gameObject.activeSelf != ghostAllowed) _ghostButton.gameObject.SetActive(ghostAllowed);
             _ghostButton.color = Session.GhostVisible ? UiFactory.ButtonSelected : UiFactory.ButtonColor;
-            _edgesButton.interactable = Session.EdgePieceIds.Count > 0;
+            _photosButton.color = Clues.Visible ? UiFactory.ButtonSelected : UiFactory.ButtonColor;
+            _cluesButton.color = ClueMenu.activeSelf ? UiFactory.ButtonSelected : UiFactory.ButtonColor;
+            _edgesButton.interactable = Session.EdgeHintIds.Count > 0;
+            _edgesLabel.text = Session.HasFloor ? "Floor edge" : "Edges";
+            var menuRt = (RectTransform)ClueMenu.transform;
+            float height = (ghostAllowed ? 4 : 3) * 64f + 24f;
+            if (!Mathf.Approximately(menuRt.sizeDelta.y, height)) menuRt.sizeDelta = new Vector2(menuRt.sizeDelta.x, height);
         }
 
         public static string FormatTime(float seconds)

@@ -25,6 +25,9 @@ namespace ScanJigsaw.UI
         public float StandRadius = 0.7f;
         public int Seed = 1;
 
+        /// <summary>Draw a fresh cut seed for every new game and restart (off keeps <see cref="Seed"/>, for tests).</summary>
+        public bool RandomCuts = true;
+
         public FlowState State { get; private set; }
         public PuzzleSession Session { get; private set; }
 
@@ -117,6 +120,7 @@ namespace ScanJigsaw.UI
         public void PlayFromDifficulty(int pieceCount, RotationLevel rotation)
         {
             _rotation = rotation;
+            if (RandomCuts) Seed = CutSeeds.Next(Seed);
             _ = StartWithScan(pieceCount, RotationRules.GhostAtStart(rotation, pieceCount));
         }
 
@@ -161,6 +165,7 @@ namespace ScanJigsaw.UI
                 toCamera: Rig != null ? -Rig.TargetForward : (Vector3?)null);
             if (reuseClues != null) { Session.Clues = reuseClues; Session.ClueTitles = reuseTitles; }
             Session.GhostVisible = _ghost;
+            Debug.Log($"[GameFlow] seed {Seed}: {Session.EdgePieceIds.Count} open-edge pieces, floor {(Session.HasFloor ? Session.FloorRimIds.Count + " rim pieces" : "none")}, starters [{string.Join(", ", Session.StarterIds)}]");
             Session.CompletedEvent += OnCompleted;
             Session.PiecePlaced += OnPiecePlacedSave;
             Interaction.Session = Session;
@@ -168,16 +173,50 @@ namespace ScanJigsaw.UI
             _hud.Clues.Init(Session.Clues, Session.ClueTitles);
             SetState(FlowState.Playing);
             Interaction.FrameAll();
+            if (Session.StarterIds.Count > 0) _hud.Toast("Start here: the glowing pieces at the front go at the bottom", StarterMarks.GlowSeconds);
         }
 
         // ---- in game ---------------------------------------------------------------------
 
-        public void Restart()
+        public void Restart() => _ = RestartAsync();
+
+        /// <summary>
+        /// Starts the puzzle over with a fresh cut (new seed), so the same scan comes apart along
+        /// new lines. The clue photos are kept: the finished model looks the same, and
+        /// re-capturing now would also catch the old pieces, which are destroyed only at frame end.
+        /// </summary>
+        public async Task RestartAsync()
         {
-            if (_cut == null) return;
-            // Same cut and seed: the same pieces back on the table, and the same clue photos
-            // (re-capturing now would also catch the old pieces, which are destroyed only at frame end).
-            BuildSession(Session != null ? Session.Clues : null, Session != null ? Session.ClueTitles : null);
+            if (_cut == null || _scan == null) return;
+            var clues = Session != null ? Session.Clues : null;
+            var titles = Session != null ? Session.ClueTitles : null;
+            if (!RandomCuts)
+            {
+                BuildSession(clues, titles);
+                return;
+            }
+            if (Interaction != null) { Interaction.DropHeld(); Interaction.Session = null; } // nothing to pick up while cutting
+            int pieceCount = Session != null ? Session.Total : _cut.Pieces.Count;
+            int seed = CutSeeds.Next(Seed);
+            SetState(FlowState.Loading);
+            _loading.Set("Cutting new pieces…", 0f);
+            var settings = new CutSettings { PieceCount = pieceCount, Seed = seed };
+            var progress = new Progress<float>(v => { if (_loading != null) _loading.Set("Cutting new pieces…", v); });
+            var mesh = _scan.Mesh;
+            try
+            {
+                var cut = await Task.Run(() => PuzzleCutter.Cut(mesh, settings, progress));
+                if (this == null) return;
+                _cut = cut;
+                Seed = seed;
+                BuildSession(clues, titles);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                if (Interaction != null) Interaction.Session = Session;
+                SetState(FlowState.Playing); // keep the puzzle that was there
+            }
         }
 
         /// <summary>
@@ -253,8 +292,8 @@ namespace ScanJigsaw.UI
         /// </summary>
         public void ShowEdges()
         {
-            if (Session == null || State != FlowState.Playing || Session.EdgePieceIds.Count == 0) return;
-            var chosen = EdgeHelp.Choose(Session.EdgePieceIds, Seed);
+            if (Session == null || State != FlowState.Playing || Session.EdgeHintIds.Count == 0) return;
+            var chosen = EdgeHelp.Choose(Session.EdgeHintIds, Seed);
             var pieces = new System.Collections.Generic.List<PieceView>();
             foreach (var p in Session.Pieces)
                 if (!p.Placed && chosen.Contains(p.Id)) pieces.Add(p);

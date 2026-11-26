@@ -24,6 +24,17 @@ namespace ScanJigsaw.Game
         /// <summary>Ids of the pieces on the scan's open border (see EdgeFinder); empty for a closed scan.</summary>
         public System.Collections.Generic.List<int> EdgePieceIds = new();
 
+        /// <summary>True when the scan stands on scanned ground (see FloorFinder).</summary>
+        public bool HasFloor;
+        /// <summary>Ground pieces on the floor's outer edge; the Edges hint uses these when there is a floor.</summary>
+        public List<int> FloorRimIds = new();
+
+        /// <summary>Base pieces laid in a row at the front of the table as a starting point (see StarterPieces).</summary>
+        public List<int> StarterIds = new();
+
+        /// <summary>What the Edges hint lights up from: the floor's rim when there is a floor, else the scan's open edge.</summary>
+        public List<int> EdgeHintIds => HasFloor && FloorRimIds.Count > 0 ? FloorRimIds : EdgePieceIds;
+
         /// <summary>Four views of the finished model, captured before the pieces are scattered.</summary>
         public Texture2D[] Clues;
         /// <summary>Card title for each clue photo (same order as <see cref="Clues"/>).</summary>

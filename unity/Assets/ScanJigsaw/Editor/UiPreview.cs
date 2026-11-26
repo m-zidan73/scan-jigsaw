@@ -62,8 +62,11 @@ namespace ScanJigsaw.Editor
                 Object.DestroyImmediate(settingsCanvas.gameObject);
 
                 var hudCanvas = MakeCanvas(cam);
-                Hud.Build(hudCanvas.transform, flow);
+                var hud = Hud.Build(hudCanvas.transform, flow);
                 Shoot(cam, rt, "ui_hud.png");
+                hud.ToggleClueMenu();
+                hud.Toast("Start here: the glowing pieces at the front go at the bottom", 5f);
+                Shoot(cam, rt, "ui_hud_clues.png");
             }
             catch (System.Exception e)
             {
