@@ -46,6 +46,14 @@ The setup screen is kept short: buttons carry a word or two, and hovering any of
 
 **Advanced** opens separate rows for the piece count and the axes; a mix that isn't a preset shows as "Custom". The axes are the ones a held piece can turn around. Pieces start turned on the same 15° grid, only around those axes, and each one is turned so its textured front faces the opening camera (on Easy, as far as turning around Y allows). Easy also shows the ghost model from the start; on Medium it starts hidden, and the ghost button in the bottom bar shows or hides it as a hint. Hard and 100-piece puzzles have no ghost and no ghost button. While holding a piece, coloured rings show the axes (X red, Y green, Z blue); the active one is bright, with a tick every 15°, and an arc and label show how far you have turned. On Easy (one axis), once you seem stuck on a piece, the ring also shows a turn hint: a faint pale tick with a dot marks where the piece's facing (a short stub inside the ring) has to go to match its slot; it flashes when the angle is right, then hides. Medium and Hard have no turn hint.
 
+### Rotation difficulty
+
+**Observation (play-test):** on Medium, pieces often needed many back-and-forth turns (Y, then X, then Y again), so Medium felt harder than Hard.
+
+**Why:** a Medium piece was scattered by a turn around Y followed by a turn around X. The player turns around fixed world axes, and undoing that combination in two moves only works in one order (Y first, then X). Nothing on screen shows that order; starting with X spoils the clean Y fix, so players went back and forth. Hard felt easier because the third axis, together with the 30° snap tolerance, gives more ways to get close.
+
+**Fix:** each Medium piece is now scattered around **one** axis only, Y or X, picked at random per piece, in 15° steps. Every Medium piece can be solved with a single axis. Easy stays Y only, every scatter stays on the 15° grid, and the axes stay world axes so the coloured rings keep matching the table's directions. Hard is unchanged for now (Y, X and Z combined).
+
 ### Help with depth and placement
 
 - **Surface ride:** a held piece rides on whatever is under the cursor: the see-through ghost of the model, pieces already placed, or the table. A thin line and a soft drop shadow show where it would land.

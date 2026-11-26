@@ -35,10 +35,18 @@ namespace ScanJigsaw.Game
             return steps;
         }
 
-        /// <summary>A random start rotation: multiples of 15° around the level's axes only (Z, then X, then Y).</summary>
+        /// <summary>
+        /// A random start rotation in multiples of 15° around the level's axes. Easy: Y only.
+        /// Medium: Y <i>or</i> X, one axis per piece, so every piece is undone with a single axis.
+        /// (A Y-then-X scatter around world axes can only be undone in one order, Y first, which
+        /// nothing on screen shows; play-testers went back and forth between the axes.) Hard: Y, X
+        /// and Z combined.
+        /// </summary>
         public static Quaternion ScatterRotation(RotationLevel level, System.Random rng)
         {
             float Step() => rng.Next(24) * StepDegrees;
+            if (level == RotationLevel.Medium)
+                return Quaternion.AngleAxis(Step(), rng.Next(2) == 0 ? Vector3.up : Vector3.right);
             var q = Quaternion.AngleAxis(Step(), Vector3.up);
             if (level >= RotationLevel.Medium) q *= Quaternion.AngleAxis(Step(), Vector3.right);
             if (level >= RotationLevel.Hard) q *= Quaternion.AngleAxis(Step(), Vector3.forward);
@@ -63,17 +71,25 @@ namespace ScanJigsaw.Game
             var good = new System.Collections.Generic.List<Quaternion>();
             var best = Quaternion.identity;
             float bestDot = float.NegativeInfinity;
-            for (int a = 0; a < 24; a++)
-            for (int b = 0; b < nb; b++)
-            for (int c = 0; c < nc; c++)
+            void Consider(Quaternion q)
             {
-                var q = Quaternion.AngleAxis(a * StepDegrees, Vector3.up)
-                      * Quaternion.AngleAxis(b * StepDegrees, Vector3.right)
-                      * Quaternion.AngleAxis(c * StepDegrees, Vector3.forward);
                 float dot = Vector3.Dot(q * front, toCamera);
                 if (dot >= minDot) good.Add(q);
                 if (dot > bestDot) { bestDot = dot; best = q; }
             }
+            if (level == RotationLevel.Medium)
+            {
+                // One axis per piece (see ScatterRotation): turns around Y alone, then X alone.
+                for (int a = 0; a < 24; a++) Consider(Quaternion.AngleAxis(a * StepDegrees, Vector3.up));
+                for (int b = 1; b < 24; b++) Consider(Quaternion.AngleAxis(b * StepDegrees, Vector3.right));
+            }
+            else
+            for (int a = 0; a < 24; a++)
+            for (int b = 0; b < nb; b++)
+            for (int c = 0; c < nc; c++)
+                Consider(Quaternion.AngleAxis(a * StepDegrees, Vector3.up)
+                       * Quaternion.AngleAxis(b * StepDegrees, Vector3.right)
+                       * Quaternion.AngleAxis(c * StepDegrees, Vector3.forward));
             return good.Count > 0 ? good[rng.Next(good.Count)] : best;
         }
 

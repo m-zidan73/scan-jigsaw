@@ -61,6 +61,42 @@ namespace ScanJigsaw.Tests
             }
         }
 
+        /// <summary>True if q is a whole number of 15° steps around Y alone or around X alone.</summary>
+        static bool SingleAxis(Quaternion q)
+        {
+            foreach (var axis in new[] { Vector3.up, Vector3.right })
+                for (int k = 0; k < 24; k++)
+                    if (Quaternion.Angle(q, Quaternion.AngleAxis(k * RotationRules.StepDegrees, axis)) < 0.01f) return true;
+            return false;
+        }
+
+        [Test]
+        public void Medium_EveryPieceIsUndoneByOneAxis()
+        {
+            // Play-test finding: a Y-then-X scatter needed the turns undone in one hidden order, so
+            // players went back and forth between the axes. Each Medium piece now turns about one axis only.
+            var rng = new System.Random(21);
+            bool sawY = false, sawX = false;
+            for (int i = 0; i < 200; i++)
+            {
+                var q = RotationRules.ScatterRotation(RotationLevel.Medium, rng);
+                Assert.IsTrue(SingleAxis(q), $"scatter {q.eulerAngles} is one axis only");
+                if (Quaternion.Angle(q, Quaternion.identity) > 0.01f)
+                {
+                    if (Mathf.Abs((q * Vector3.up).y - 1f) < 1e-4f) sawY = true;
+                    else sawX = true;
+                }
+            }
+            Assert.IsTrue(sawY && sawX, "both axes get used");
+
+            var front = new Vector3(0.3f, 0.2f, -0.9f).normalized;
+            for (int i = 0; i < 40; i++)
+            {
+                var q = RotationRules.FacingScatterRotation(RotationLevel.Medium, new System.Random(i), Quaternion.identity, front, Vector3.back);
+                Assert.IsTrue(SingleAxis(q), $"facing scatter {q.eulerAngles} is one axis only");
+            }
+        }
+
         [Test]
         public void ScatterRotation_OnFifteenDegreeGrid()
         {
