@@ -173,29 +173,59 @@ namespace ScanJigsaw.UI
             BuildSession(Session != null ? Session.Clues : null, Session != null ? Session.ClueTitles : null);
         }
 
+        /// <summary>
+        /// Gives a hint that gets stronger when pressed again for the same piece (see <see cref="HintLadder"/>):
+        /// 1 = the piece glows, 2 = its slot flashes too, 3 = a see-through copy shows the right way
+        /// round, sinking into the slot. Each hint adds a time penalty to the timer.
+        /// </summary>
         public void Hint()
         {
             if (Session == null || State != FlowState.Playing) return;
+            if (_hintSession != Session) { _hints.Reset(); _hintTarget = null; _hintSession = Session; }
+            bool targetValid = _hintTarget != null && !_hintTarget.Placed;
+            int level = _hints.Press(targetValid, Time.time - _lastHintTime);
+            if (level == 1) _hintTarget = PickHintTarget();
+            if (_hintTarget == null) { _hints.Reset(); return; }
+            _lastHintTime = Time.time;
+            Session.AddHint(HintLadder.Penalty(level));
+            if (_hintRoutine != null) StopCoroutine(_hintRoutine);
+            EndHintVisual();
+            _hintRoutine = StartCoroutine(HintRoutine(_hintTarget, level));
+        }
+
+        /// <summary>The held piece if there is one, else a random loose piece.</summary>
+        PieceView PickHintTarget()
+        {
+            var held = Interaction.Held;
+            if (held != null && !held.Placed) return held;
             PieceView pick = null;
             int seen = 0;
             foreach (var p in Session.Pieces)
-                if (!p.Placed && p != Interaction.Held && UnityEngine.Random.Range(0, ++seen) == 0) pick = p;
-            if (pick != null) StartCoroutine(HintRoutine(pick));
+                if (!p.Placed && p != held && UnityEngine.Random.Range(0, ++seen) == 0) pick = p;
+            return pick;
         }
 
-        IEnumerator HintRoutine(PieceView p)
+        IEnumerator HintRoutine(PieceView p, int level)
         {
-            for (float t = 0f; t < 2f && p != null && !p.Placed; t += Time.deltaTime)
+            _hintShown = p;
+            _hintShownLevel = level;
+            if (_hud.HintLabel != null) _hud.HintLabel.text = HintLadder.Label(level);
+            if (level >= 3) CreateRotationCopy(p);
+            float lift = p.Radius * 2.5f;
+            for (float t = 0f; t < HintLadder.ShowSeconds && p != null && !p.Placed; t += Time.deltaTime)
             {
-                if (p != Interaction.Held) GlowDriver.SetGlow(p.Renderer, 0.6f + 0.6f * Mathf.Sin(t * 10f));
-                SlotHighlighter.Set(p, SnapLevel.VeryClose);
+                GlowDriver.SetGlow(p.Renderer, 0.6f + 0.6f * Mathf.Sin(t * 10f));
+                if (level >= 2) SlotHighlighter.Set(p, SnapLevel.VeryClose);
+                if (_hintCopy != null)
+                {
+                    // Sinks from above the slot into it over the first 70%, then rests there.
+                    float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / (HintLadder.ShowSeconds * 0.7f)));
+                    _hintCopy.transform.SetPositionAndRotation(p.SlotPosition + Vector3.up * lift * (1f - k), p.SlotRotation);
+                }
                 yield return null;
             }
-            if (p != null && p != Interaction.Held)
-            {
-                GlowDriver.SetGlow(p.Renderer, 0f);
-                SlotHighlighter.Set(p, SnapLevel.None);
-            }
+            EndHintVisual();
+            _hintRoutine = null;
         }
 
         public void Tidy()
@@ -291,5 +321,66 @@ namespace ScanJigsaw.UI
             if (Rig == null || StandTop == null) return;
             Rig.Frame(new Bounds(StandTop.position + Vector3.up * 0.45f, new Vector3(1.4f, 1.1f, 1.4f)));
         }
+
+        // ---- Hint levels: state, the level-3 rotation copy and its clean-up ----------------
+
+        /// <summary>Name of the temporary see-through copy shown by a level-3 hint.</summary>
+        public const string RotationHintName = "Hint Rotation Copy";
+
+        /// <summary>Current hint level (0 before the first hint of this puzzle).</summary>
+        public int HintLevel => _hints.Level;
+        /// <summary>The piece the hints are about.</summary>
+        public PieceView HintTarget => _hintTarget;
+
+        static readonly int VisibleId = Shader.PropertyToID("_Visible");
+        static readonly int HighlightId = Shader.PropertyToID("_Highlight");
+
+        readonly HintLadder _hints = new();
+        PuzzleSession _hintSession;
+        PieceView _hintTarget, _hintShown;
+        int _hintShownLevel;
+        float _lastHintTime;
+        Coroutine _hintRoutine;
+        GameObject _hintCopy;
+        Material _hintCopyMaterial;
+
+        /// <summary>A see-through, glowing copy of the piece in its correct rotation (uses the ghost look).</summary>
+        void CreateRotationCopy(PieceView p)
+        {
+            if (Session == null || Session.GhostMaterial == null) return;
+            var source = p.GhostRenderer != null ? p.GhostRenderer.GetComponent<MeshFilter>() : p.GetComponent<MeshFilter>();
+            if (source == null || source.sharedMesh == null) return;
+            _hintCopy = new GameObject(RotationHintName) { layer = 2 }; // Ignore Raycast; it has no collider anyway
+            _hintCopy.transform.SetParent(Session.transform, true);
+            _hintCopy.transform.SetPositionAndRotation(p.SlotPosition + Vector3.up * p.Radius * 2.5f, p.SlotRotation);
+            _hintCopy.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh; // shared, so not destroyed here
+            var mr = _hintCopy.AddComponent<MeshRenderer>();
+            _hintCopyMaterial = new Material(Session.GhostMaterial) { name = "Hint Copy" };
+            _hintCopyMaterial.SetFloat(VisibleId, 1f); // shows even when the ghost model is hidden
+            _hintCopyMaterial.SetFloat(HighlightId, 2f);
+            mr.sharedMaterial = _hintCopyMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+
+        /// <summary>Turns off the glow and slot flash and destroys the rotation copy and its material.</summary>
+        void EndHintVisual()
+        {
+            var p = _hintShown;
+            if (p != null)
+            {
+                bool held = Interaction != null && p == Interaction.Held;
+                GlowDriver.SetGlow(p.Renderer, held ? 0.6f : 0f); // a held piece keeps its pick-up glow
+                if (_hintShownLevel >= 2 && !held && !p.Placed) SlotHighlighter.Set(p, SnapLevel.None);
+            }
+            _hintShown = null;
+            if (_hintCopy != null) Destroy(_hintCopy);
+            if (_hintCopyMaterial != null) Destroy(_hintCopyMaterial);
+            _hintCopy = null;
+            _hintCopyMaterial = null;
+            if (_hud != null && _hud.HintLabel != null) _hud.HintLabel.text = HintLadder.Label(0);
+        }
+
+        void OnDestroy() => EndHintVisual();
     }
 }

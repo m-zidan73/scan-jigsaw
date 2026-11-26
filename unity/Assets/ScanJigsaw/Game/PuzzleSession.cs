@@ -87,5 +87,21 @@ namespace ScanJigsaw.Game
         {
             if (!Paused && !Completed && Total > 0) ElapsedSeconds += Time.deltaTime;
         }
+
+        // ---- Hint levels: hint count and time penalty ----------------------------------------
+
+        /// <summary>How many times the Hint button gave a hint in this puzzle.</summary>
+        public int HintsUsed;
+
+        /// <summary>Seconds that hints added to the timer. Already included in <see cref="ElapsedSeconds"/>.</summary>
+        public float HintPenaltySeconds { get; private set; }
+
+        /// <summary>Counts one hint and adds its time penalty to the timer.</summary>
+        public void AddHint(float penaltySeconds)
+        {
+            HintsUsed++;
+            HintPenaltySeconds += penaltySeconds;
+            ElapsedSeconds += penaltySeconds;
+        }
     }
 }
