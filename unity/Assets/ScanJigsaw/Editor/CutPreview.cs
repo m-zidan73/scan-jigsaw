@@ -125,6 +125,7 @@ namespace ScanJigsaw.Editor
             var fx = SceneBuilder.EnsureFxMaterials();
             var model = await ScanLoader.LoadAsync(ScanLibrary.ListSamples()[1], fx.PieceShader);
             var cut = PuzzleCutter.Cut(model.Mesh, new CutSettings { PieceCount = 25, Seed = 1 }, null);
+            ScanJigsaw.Game.SceneDressing.ApplyToScene(Camera.main); // sky and wood grain, as at runtime
             var standTop = GameObject.Find("Stand Top").transform;
             var session = ScanJigsaw.Game.PuzzleBuilder.Build(model, cut, null, standTop, SceneBuilder.StandRadius, fx, 1);
             for (int i = 0; i < session.Clues.Length; i++)

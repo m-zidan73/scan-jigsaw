@@ -13,8 +13,8 @@ namespace ScanJigsaw.UI
             var panel = UiFactory.Panel(canvas, UiFactory.PanelColor, "Win");
             UiFactory.Place(panel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(640f, 260f));
             var w = panel.gameObject.AddComponent<WinPanel>();
-            var title = UiFactory.Label(panel.transform, "Puzzle complete", 52);
-            UiFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(600f, 70f));
+            var title = UiFactory.Ribbon(panel.transform, "Puzzle complete", 46);
+            UiFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 34f), new Vector2(620f, 100f));
             w._stats = UiFactory.Label(panel.transform, "", 30);
             UiFactory.Place(w._stats.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(600f, 44f));
             var again = UiFactory.Button(panel.transform, "Play again", flow.PlayAgain, 28);

@@ -5,15 +5,20 @@ using UnityEngine.UI;
 namespace ScanJigsaw.UI
 {
     /// <summary>
-    /// Builds the placeholder uGUI from code: dark maroon panels, warm orange buttons, built-in
-    /// font. Milestone 2 replaces the look; the layout and wiring stay.
+    /// Builds the uGUI from code in the cartoon wood style (see <see cref="UiTheme"/>): wood-plank
+    /// panels in a stone frame, chunky red buttons (green when selected), cream text with a soft
+    /// shadow, and yellow ribbons for titles.
     /// </summary>
     public static class UiFactory
     {
-        public static readonly Color PanelColor = new Color32(0x4A, 0x14, 0x20, 235);
-        public static readonly Color ButtonColor = new Color32(0xD9, 0x77, 0x2B, 255);
-        public static readonly Color ButtonSelected = new Color32(0xF2, 0xB0, 0x4C, 255);
-        public static readonly Color TextColor = new Color32(0xFF, 0xF1, 0xDC, 255);
+        /// <summary>Panels built with this colour get the wood-plank sprite.</summary>
+        public static readonly Color PanelColor = new Color32(0x4A, 0x33, 0x26, 255);
+        public static readonly Color ButtonColor = new Color32(0xE2, 0x53, 0x3F, 255);
+        public static readonly Color ButtonSelected = new Color32(0x7B, 0xB1, 0x3A, 255);
+        public static readonly Color TextColor = new Color32(0xFF, 0xF6, 0xE6, 255);
+        /// <summary>Brown inset bars (like a score strip) for read-only lines.</summary>
+        public static readonly Color InsetColor = new Color32(0x7A, 0x52, 0x36, 255);
+        static readonly Color ShadowColor = new Color(0.12f, 0.06f, 0.03f, 0.7f);
 
         static Font _font;
         public static Font Font => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
@@ -62,7 +67,13 @@ namespace ScanJigsaw.UI
         {
             var rt = Rect(parent, name);
             var img = rt.gameObject.AddComponent<Image>();
-            img.color = color;
+            if (color == PanelColor)
+            {
+                img.sprite = UiTheme.WoodPanel;
+                img.type = Image.Type.Tiled; // frame stays crisp, planks repeat
+                img.color = Color.white;
+            }
+            else img.color = color;
             return img;
         }
 
@@ -78,7 +89,25 @@ namespace ScanJigsaw.UI
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+            var shadow = rt.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = ShadowColor;
+            shadow.effectDistance = new Vector2(1.5f, -1.5f);
             return t;
+        }
+
+        /// <summary>A yellow ribbon with a brown title on it, for the top of a panel.</summary>
+        public static Image Ribbon(Transform parent, string text, int fontSize = 36)
+        {
+            var img = Rect(parent, text + " Ribbon").gameObject.AddComponent<Image>();
+            img.sprite = UiTheme.Ribbon;
+            img.type = Image.Type.Sliced;
+            img.raycastTarget = false;
+            var label = Label(img.transform, text, fontSize);
+            label.fontStyle = FontStyle.Bold;
+            label.color = UiTheme.RibbonText;
+            label.GetComponent<Shadow>().effectColor = new Color(1f, 0.95f, 0.75f, 0.6f);
+            Stretch(label.rectTransform).offsetMin = new Vector2(0f, 8f);
+            return img;
         }
 
         /// <summary>A button showing <paramref name="icon"/> instead of text.</summary>
@@ -125,13 +154,16 @@ namespace ScanJigsaw.UI
         public static Button Button(Transform parent, string label, Action onClick, int fontSize = 30)
         {
             var img = Panel(parent, ButtonColor, label + " Button");
+            img.sprite = UiTheme.ButtonShape;
+            img.type = Image.Type.Sliced;
             var button = img.gameObject.AddComponent<Button>();
             var colors = button.colors;
             colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f);
             colors.pressedColor = new Color(0.85f, 0.85f, 0.85f);
             button.colors = colors;
             var text = Label(img.transform, label, fontSize);
-            Stretch(text.rectTransform);
+            text.fontStyle = FontStyle.Bold;
+            Stretch(text.rectTransform).offsetMin = new Vector2(0f, 6f); // sit on the face, above the lip
             button.onClick.AddListener(() =>
             {
                 ScanJigsaw.Game.SoundHooks.Play(ScanJigsaw.Game.SoundCue.UiClick);

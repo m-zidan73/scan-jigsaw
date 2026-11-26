@@ -18,7 +18,6 @@ namespace ScanJigsaw.UI
         GameFlow _flow;
         Image[] _presetCards;
         Text[] _presetTexts;
-        static readonly Color SelectedText = new Color32(0x3A, 0x10, 0x18, 255);
         Image[] _countButtons;
         Image[] _axisButtons;
         GameObject _advanced;
@@ -38,8 +37,8 @@ namespace ScanJigsaw.UI
             s._flow = flow;
             var top = new Vector2(0.5f, 1f);
 
-            var title = UiFactory.Label(panel.transform, "Set up the puzzle", 40);
-            UiFactory.Place(title.rectTransform, top, new Vector2(0f, -20f), new Vector2(480f, 56f));
+            var title = UiFactory.Ribbon(panel.transform, "Set up the puzzle", 34);
+            UiFactory.Place(title.rectTransform, top, new Vector2(0f, 26f), new Vector2(500f, 80f));
 
             var orient = UiFactory.Label(panel.transform, "Scan upside down or lying on its side?", 20);
             UiFactory.Place(orient.rectTransform, top, new Vector2(0f, -84f), new Vector2(480f, 30f));
@@ -99,9 +98,13 @@ namespace ScanJigsaw.UI
             }
 
             // What you'll play, always visible (says "Custom" for a mix that isn't a preset).
-            s._summary = UiFactory.Label(panel.transform, "", 20);
+            var inset = UiFactory.Panel(panel.transform, UiFactory.InsetColor, "Summary Strip");
+            inset.sprite = UiTheme.ButtonShape; // rounded ends
+            inset.type = Image.Type.Sliced;
+            UiFactory.Place(inset.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 232f), new Vector2(470f, 50f));
+            s._summary = UiFactory.Label(inset.transform, "", 20);
             s._summary.supportRichText = true;
-            UiFactory.Place(s._summary.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 226f), new Vector2(480f, 56f));
+            UiFactory.Stretch(s._summary.rectTransform).offsetMin = new Vector2(0f, 6f);
 
             s._message = UiFactory.Label(panel.transform, "", 20);
             UiFactory.Place(s._message.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 180f), new Vector2(480f, 44f));
@@ -131,7 +134,7 @@ namespace ScanJigsaw.UI
             for (int i = 0; i < _presetCards.Length; i++)
             {
                 _presetCards[i].color = i == preset ? UiFactory.ButtonSelected : UiFactory.ButtonColor;
-                _presetTexts[i].color = i == preset ? SelectedText : UiFactory.TextColor; // dark on the light selected card
+                _presetTexts[i].color = UiFactory.TextColor;
             }
             for (int i = 0; i < Counts.Length; i++)
                 _countButtons[i].color = Counts[i] == pieces ? UiFactory.ButtonSelected : UiFactory.ButtonColor;

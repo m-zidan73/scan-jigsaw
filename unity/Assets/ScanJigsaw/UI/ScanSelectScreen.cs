@@ -16,8 +16,8 @@ namespace ScanJigsaw.UI
             UiFactory.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 640f));
             var screen = panel.gameObject.AddComponent<ScanSelectScreen>();
 
-            var title = UiFactory.Label(panel.transform, "Scan Jigsaw", 64);
-            UiFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(680f, 90f));
+            var title = UiFactory.Ribbon(panel.transform, "Scan Jigsaw", 56);
+            UiFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 34f), new Vector2(620f, 104f));
             var sub = UiFactory.Label(panel.transform, "Turn a 3D scan into a jigsaw. Pick a scan:", 26);
             UiFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -125f), new Vector2(680f, 40f));
 
