@@ -105,6 +105,7 @@ namespace ScanJigsaw.Game
             gameObject.AddComponent<WrongSpotFeedback>().Interaction = this;
             gameObject.AddComponent<SnapCombo>().Interaction = this;
             gameObject.AddComponent<SoundPlayer>();
+            SceneDressing.ApplyToScene(Cam, this); // sky, wood grain, key light as sun, fill light that follows the pieces' fronts
         }
 
         void Update()

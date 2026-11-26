@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ScanJigsaw.Game
@@ -43,12 +44,37 @@ namespace ScanJigsaw.Game
             m.SetColor(BaseColor, tint);
         }
 
-        /// <summary>Finds the key light, table and stand in the open scene and applies the look.</summary>
-        public static void ApplyToScene(Camera cam)
+        /// <summary>
+        /// The key light ("Key Light", else the first shadow-casting directional light) and the
+        /// other directional lights, which become shadowless fills.
+        /// </summary>
+        public static (Light sun, List<Light> fills) SortLights(IEnumerable<Light> lights)
         {
-            Light sun = null;
-            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
-                if (l.type == LightType.Directional) { sun = l; break; }
+            var directional = new List<Light>();
+            foreach (var l in lights) if (l != null && l.type == LightType.Directional) directional.Add(l);
+            Light sun = directional.Find(l => l.name == "Key Light")
+                        ?? directional.Find(l => l.shadows != LightShadows.None)
+                        ?? (directional.Count > 0 ? directional[0] : null);
+            directional.Remove(sun);
+            return (sun, directional);
+        }
+
+        /// <summary>
+        /// Finds the lights, table and stand in the open scene and applies the look. The key light
+        /// becomes the sun (main light, casting shadows from above); every other directional light
+        /// is a shadowless fill that keeps turning toward the loose pieces' fronts.
+        /// </summary>
+        public static void ApplyToScene(Camera cam, InteractionController interaction = null)
+        {
+            var (sun, fills) = SortLights(Object.FindObjectsByType<Light>(FindObjectsSortMode.None));
+            if (sun != null) RenderSettings.sun = sun; // otherwise the brightest directional light would take over as main
+            foreach (var fill in fills)
+            {
+                fill.shadows = LightShadows.None;
+                if (cam != null) fill.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+                if (Application.isPlaying && fill.GetComponent<FrontLight>() == null)
+                    fill.gameObject.AddComponent<FrontLight>().Interaction = interaction;
+            }
             var table = GameObject.Find("Table");
             var stand = GameObject.Find("Stand");
             Apply(cam, sun, table != null ? table.GetComponent<Renderer>() : null, stand != null ? stand.GetComponent<Renderer>() : null);

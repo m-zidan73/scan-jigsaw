@@ -71,9 +71,34 @@ Shader "ScanJigsaw/Piece"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            // Diffuse light from every light other than the main one (for example the fill light
+            // that follows the loose pieces' fronts). Forward+ keeps directional extras in a separate list.
+            half3 AdditionalDiffuse(float3 positionWS, float3 n, float4 positionCS)
+            {
+                half3 sum = 0;
+                InputData inputData = (InputData)0;
+                inputData.positionWS = positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(positionCS);
+                half4 shadowMask = half4(1, 1, 1, 1);
+            #if defined(USE_CLUSTER_LIGHT_LOOP) && USE_CLUSTER_LIGHT_LOOP
+                UNITY_LOOP for (uint li = 0; li < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); li++)
+                {
+                    Light l = GetAdditionalLight(li, positionWS, shadowMask);
+                    sum += l.color * l.distanceAttenuation * saturate(dot(n, l.direction));
+                }
+            #endif
+                uint pixelLightCount = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light l = GetAdditionalLight(lightIndex, positionWS, shadowMask);
+                    sum += l.color * l.distanceAttenuation * saturate(dot(n, l.direction));
+                LIGHT_LOOP_END
+                return sum;
+            }
 
             struct Attributes
             {
@@ -124,7 +149,8 @@ Shader "ScanJigsaw/Piece"
                     half sky = 0.5 + 0.5 * n.y;
                     lit = albedo.rgb * (light.color * wrap * lerp(0.35, 1, light.shadowAttenuation)
                                         + SampleSH(n) * (0.8 + 0.4 * sky))
-                          + albedo.rgb * rim * 0.25;
+                          + albedo.rgb * rim * 0.25
+                          + albedo.rgb * AdditionalDiffuse(i.positionWS, n, i.positionCS);
                 }
                 else
                 {
