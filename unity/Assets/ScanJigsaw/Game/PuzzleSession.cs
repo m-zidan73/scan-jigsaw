@@ -87,5 +87,9 @@ namespace ScanJigsaw.Game
         {
             if (!Paused && !Completed && Total > 0) ElapsedSeconds += Time.deltaTime;
         }
+
+        // ---- wrong-spot wobble ----
+        /// <summary>Drops right by the slot but turned the wrong way (each one wobbles). For a later star rating.</summary>
+        public int WrongDrops;
     }
 }
