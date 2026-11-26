@@ -114,10 +114,10 @@ namespace ScanJigsaw.Game
             {
                 var session = Interaction.Session;
                 session.MarkPlaced(p, p.SlotPosition);
-                GlowDriver.FlashOutline(this, p.Renderer, OutlineMaterial, OutlineSeconds);
-                RippleDriver.Trigger(p.SlotPosition);
-                SoundHooks.Play(SoundCue.Snap);
-                Snapped?.Invoke(p);
+                Snapped?.Invoke(p); // before the effects, so listeners can set SnapIntensity
+                GlowDriver.FlashOutline(this, p.Renderer, OutlineMaterial, OutlineSeconds, SnapIntensity);
+                RippleDriver.Trigger(p.SlotPosition, 1f, SnapIntensity);
+                SoundHooks.Play(SoundCue.Snap, SnapIntensity);
             });
         }
 
@@ -134,5 +134,9 @@ namespace ScanJigsaw.Game
             RippleDriver.Trigger(_session.ModelBounds.center, 0.6f, 1.4f);
             SoundHooks.Play(SoundCue.Win);
         }
+
+        // Snap combo: strength of the snap outline, ripple and sound (1 = normal, up to 1.6).
+        // SnapCombo sets it from its Snapped handler, which runs just before those effects.
+        public float SnapIntensity = 1f;
     }
 }

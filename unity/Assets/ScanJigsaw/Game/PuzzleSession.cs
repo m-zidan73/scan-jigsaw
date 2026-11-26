@@ -87,5 +87,8 @@ namespace ScanJigsaw.Game
         {
             if (!Paused && !Completed && Total > 0) ElapsedSeconds += Time.deltaTime;
         }
+
+        // Snap combo: the longest run of snaps in a row in this puzzle (set by SnapCombo).
+        public int BestStreak;
     }
 }
