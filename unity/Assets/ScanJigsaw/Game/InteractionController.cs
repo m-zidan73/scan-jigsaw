@@ -104,6 +104,7 @@ namespace ScanJigsaw.Game
             gameObject.AddComponent<DropShadow>().Interaction = this;
             gameObject.AddComponent<WrongSpotFeedback>().Interaction = this;
             gameObject.AddComponent<SnapCombo>().Interaction = this;
+            gameObject.AddComponent<SoundPlayer>();
         }
 
         void Update()

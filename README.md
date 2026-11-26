@@ -50,6 +50,7 @@ The setup screen offers three presets, each saying what it means:
 - **Snap feel and combos:** on each snap the camera gives a tiny push toward the piece (about 2% of the distance, 0.25 s in, 0.35 s back, no turning). Snaps less than 8 s apart build a combo: each one flashes and ripples a little brighter (up to 1.6× at ×5) and a "Combo ×N" label pops above the piece. Letting go of a piece away from its slot, or waiting more than 8 s, ends the combo. The best combo is kept per puzzle.
 - **Clues:** 3 to 5 photos of the finished model (more for more detailed scans), all of the model's front (where the main texture is) from different angles, heights and distances, including close-ups, on cards you can drag around and click to enlarge. Scrolling over a card zooms its photo in and out around the cursor; the camera stays put.
 - **Pieces:** the front shows the scan; the back is plain, very dark card.
+- **Sound:** a soft pluck on pick-up, random wooden taps on drop, a quiet glass tone near the slot and a rising one very close, a snap that climbs in pitch during a combo streak, a steel-drum jingle on completion, and UI clicks. Sounds are CC0 by Kenney (kenney.nl); see `unity/Assets/ScanJigsaw/Resources/Sounds/Kenney-License.txt`.
 
 ## How the cutter works
 
