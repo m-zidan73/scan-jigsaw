@@ -37,6 +37,7 @@ namespace ScanJigsaw.UI
         Hud _hud;
         WinPanel _win;
         SettingsScreen _settings;
+        TutorialOverlay _tutorial;
 
         ScanModel _scan;
         CutResult _cut;
@@ -54,6 +55,7 @@ namespace ScanJigsaw.UI
             _hud = Hud.Build(canvas, this);
             _win = WinPanel.Build(canvas, this);
             _settings = SettingsScreen.Build(canvas);
+            _tutorial = TutorialOverlay.Build(canvas, this);
             SetState(FlowState.ScanSelect);
         }
 
@@ -67,6 +69,7 @@ namespace ScanJigsaw.UI
             _loading.gameObject.SetActive(s == FlowState.Loading);
             _hud.gameObject.SetActive(s == FlowState.Playing || s == FlowState.Won);
             _win.gameObject.SetActive(false);
+            if (s != FlowState.Playing && s != FlowState.Loading && _tutorial != null && !IsTutorial) _tutorial.Hide();
         }
 
         // ---- scan choice and setup -------------------------------------------------------
@@ -165,6 +168,7 @@ namespace ScanJigsaw.UI
                 toCamera: Rig != null ? -Rig.TargetForward : (Vector3?)null);
             if (reuseClues != null) { Session.Clues = reuseClues; Session.ClueTitles = reuseTitles; }
             Session.GhostVisible = _ghost;
+            Session.Tutorial = IsTutorial;
             Debug.Log($"[GameFlow] seed {Seed}: {Session.EdgePieceIds.Count} open-edge pieces, floor {(Session.HasFloor ? Session.FloorRimIds.Count + " rim pieces" : "none")}, starters [{string.Join(", ", Session.StarterIds)}]");
             Session.CompletedEvent += OnCompleted;
             Session.PiecePlaced += OnPiecePlacedSave;
@@ -173,7 +177,8 @@ namespace ScanJigsaw.UI
             _hud.Clues.Init(Session.Clues, Session.ClueTitles);
             SetState(FlowState.Playing);
             Interaction.FrameAll();
-            if (Session.StarterIds.Count > 0) _hud.Toast("Start here: the glowing pieces at the front go at the bottom", StarterMarks.GlowSeconds);
+            if (IsTutorial) _tutorial.Begin(Session, Interaction, Rig);
+            else if (Session.StarterIds.Count > 0) _hud.Toast("Start here: the glowing pieces at the front go at the bottom", StarterMarks.GlowSeconds);
         }
 
         // ---- in game ---------------------------------------------------------------------
@@ -190,7 +195,7 @@ namespace ScanJigsaw.UI
             if (_cut == null || _scan == null) return;
             var clues = Session != null ? Session.Clues : null;
             var titles = Session != null ? Session.ClueTitles : null;
-            if (!RandomCuts)
+            if (!RandomCuts || IsTutorial)
             {
                 BuildSession(clues, titles);
                 return;
@@ -325,6 +330,7 @@ namespace ScanJigsaw.UI
 
         void OnCompleted()
         {
+            if (IsTutorial) return; // the overlay shows its own end card; the real save stays
             SaveStore.Delete(); // a finished puzzle has nothing to resume
             StartCoroutine(WinRoutine());
         }
@@ -350,6 +356,8 @@ namespace ScanJigsaw.UI
         public void BackToMenu()
         {
             SaveNow();
+            IsTutorial = false;
+            if (_tutorial != null) _tutorial.Hide();
             ClearSession();
             HidePreview();
             ReleaseScan();
@@ -488,6 +496,56 @@ namespace ScanJigsaw.UI
 
         void OnApplicationQuit() => SaveNow();
 
+        // ---- tutorial ---------------------------------------------------------------------------
+
+        public const int TutorialPieces = 8;
+        public const int TutorialSeed = 7;
+
+        /// <summary>True while the practice puzzle runs.</summary>
+        public bool IsTutorial { get; private set; }
+
+        /// <summary>The overlay that walks the player through the practice puzzle.</summary>
+        public TutorialOverlay Tutorial => _tutorial;
+
+        /// <summary>
+        /// The practice puzzle: the marble bust in 8 pieces, the same cut every time, X and Y axes
+        /// (so switching axis can be taught), ghost on. Not saved; the player's saved puzzle stays.
+        /// </summary>
+        public void StartTutorial() => _ = StartTutorialAsync();
+
+        public async Task StartTutorialAsync()
+        {
+            TutorialProgress.MarkSeen();
+            string path = null;
+            foreach (var s in ScanLibrary.ListSamples())
+                if (path == null || s.Contains("marble")) path = s;
+            if (path == null) { _select.SetStatus("No practice scan found."); return; }
+            SaveNow();
+            _select.SetStatus("Loading the practice puzzle…");
+            try
+            {
+                IsTutorial = true;
+                Seed = TutorialSeed;
+                _rotation = RotationLevel.Medium;
+                await LoadScan(path);
+                HidePreview();
+                await StartWithScan(TutorialPieces, ghostVisible: true);
+                if (Session == null) IsTutorial = false;
+            }
+            catch (Exception e)
+            {
+                IsTutorial = false;
+                Debug.LogException(e);
+                SetState(FlowState.ScanSelect);
+                _select.SetStatus("Couldn't start the tutorial: " + e.Message);
+                return;
+            }
+            _select.SetStatus("");
+        }
+
+        /// <summary>Leaves the practice puzzle (Skip, or done) for the scan list.</summary>
+        public void EndTutorial() => BackToMenu();
+
         // ---- controls and save / resume ------------------------------------------------------
 
         public void OpenSettings() => _settings.Open();
@@ -502,7 +560,7 @@ namespace ScanJigsaw.UI
         /// <summary>Writes the puzzle in progress to the save slot (nothing when no puzzle is being played).</summary>
         public void SaveNow()
         {
-            if (Session == null || State != FlowState.Playing || Session.Completed || string.IsNullOrEmpty(_scanPath)) return;
+            if (Session == null || State != FlowState.Playing || Session.Completed || Session.Tutorial || IsTutorial || string.IsNullOrEmpty(_scanPath)) return;
             try { SaveStore.Write(Snapshot()); }
             catch (Exception e) { Debug.LogWarning("[Save] couldn't write the save: " + e.Message); } // e.g. pieces already gone while Play mode ends
         }

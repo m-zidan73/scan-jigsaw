@@ -67,6 +67,8 @@ The rhythm that worked was simple: **play, write a numbered list, get a batch of
 
 **Floor edges.** Many real scans include ground around the object. When the game detects flat ground at the bottom of the scan, the Edges hint lights up the outer edge of that floor, which is the natural place to start, like the border of a flat jigsaw.
 
+**Onboarding by doing.** New players get a short practice puzzle (8 pieces, X and Y axes, ghost on) instead of a page of controls. A card shows one step at a time — orbit, pan, zoom, frame, pick up, carry, turn, switch axis, place, finish — and a step completes only when you actually do it. The card names your own key bindings, the piece to use glows, and the practice never touches your saved puzzle. Hints and other help get one closing card rather than a lesson, because they're there for when you're stuck, not something to learn up front.
+
 **Pieces show you their textured side.** Scattered pieces, and pieces after **Tidy**, turn their textured side toward the camera. **Tidy** now lines the loose pieces up in rows in front of the camera, so none hide behind the stand. A second light, which casts no shadow, keeps turning to light the textured sides of the loose pieces, while the main light stays above and casts the shadows.
 
 ## 4. How AI assistance made it fast

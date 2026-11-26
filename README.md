@@ -13,6 +13,8 @@ How it was made, the design reasoning, and what worked and didn't with AI assist
 3. Press **Play**.
 4. Pick a bundled sample, or **Import scan…** to load your own file.
 
+New to it? **Tutorial** on the start screen (offered on first launch) is an 8-piece practice puzzle that walks through the camera, picking up, turning and placing pieces, one step at a time. It never touches your saved puzzle.
+
 If the scene is missing or out of date, use **Tools ▸ Scan Jigsaw ▸ Build Main Scene**.
 
 ## Controls

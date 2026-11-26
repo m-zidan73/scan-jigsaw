@@ -60,6 +60,15 @@ namespace ScanJigsaw.Game
         public event Action<PieceView> PickedUp;
         public event Action<PieceView, bool> Released;
 
+        /// <summary>The held piece was turned by this many 15° steps (either sign).</summary>
+        public event Action<int> Turned;
+
+        /// <summary>The player switched the axis the held piece turns around (new axis index).</summary>
+        public event Action<int> AxisChanged;
+
+        /// <summary>True while a piece follows the cursor after a quick click (no button held).</summary>
+        public bool IsCarrying => _sm.State == InteractionState.Carrying;
+
         /// <summary>Set by the snap system: returns true if it took the piece into its slot.</summary>
         public Func<PieceView, bool> TryReleaseIntoSlot;
 
@@ -293,9 +302,11 @@ namespace ScanJigsaw.Game
 
         public void SelectAxis(int index)
         {
+            int before = ActiveAxis;
             ActiveAxis = Mathf.Clamp(index, 0, RotationRules.Axes(Level).Length - 1);
             TurnedDegrees = 0f;
             _dragPixels = 0f;
+            if (ActiveAxis != before) AxisChanged?.Invoke(ActiveAxis);
         }
 
         /// <summary>Turns the held piece by whole 15° steps around the active axis, eased over <see cref="StepSeconds"/>.</summary>
@@ -311,6 +322,7 @@ namespace ScanJigsaw.Game
             _turning = true;
             _lastStepTime = Time.time;
             TurnedDegrees += degrees;
+            Turned?.Invoke(steps);
         }
 
         void UpdateTurn()

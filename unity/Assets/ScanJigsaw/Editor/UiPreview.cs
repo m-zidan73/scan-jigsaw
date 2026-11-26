@@ -50,8 +50,17 @@ namespace ScanJigsaw.Editor
                 ScanJigsaw.Game.SaveStore.PathOverride = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "scanjigsaw-preview-save.json");
                 ScanJigsaw.Game.SaveStore.Write(new ScanJigsaw.Game.SaveData { ScanPath = "C:/scans/marble_bust_01.glb", PieceCount = 25, ElapsedSeconds = 200f });
                 var startCanvas = MakeCanvas(cam);
+                int seen = PlayerPrefs.GetInt(ScanJigsaw.Game.TutorialProgress.SeenKey, -1);
+                PlayerPrefs.SetInt(ScanJigsaw.Game.TutorialProgress.SeenKey, 1);
                 ScanSelectScreen.Build(startCanvas.transform, flow);
                 Shoot(cam, rt, "ui_start.png");
+                Object.DestroyImmediate(startCanvas.gameObject);
+                PlayerPrefs.DeleteKey(ScanJigsaw.Game.TutorialProgress.SeenKey);
+                startCanvas = MakeCanvas(cam);
+                ScanSelectScreen.Build(startCanvas.transform, flow);
+                Shoot(cam, rt, "ui_tutorial_offer.png");
+                if (seen >= 0) PlayerPrefs.SetInt(ScanJigsaw.Game.TutorialProgress.SeenKey, seen);
+                else PlayerPrefs.DeleteKey(ScanJigsaw.Game.TutorialProgress.SeenKey);
                 Object.DestroyImmediate(startCanvas.gameObject);
                 ScanJigsaw.Game.SaveStore.Delete();
                 ScanJigsaw.Game.SaveStore.PathOverride = oldPath;
@@ -67,6 +76,13 @@ namespace ScanJigsaw.Editor
                 hud.ToggleClueMenu();
                 hud.Toast("Start here: the glowing pieces at the front go at the bottom", 5f);
                 Shoot(cam, rt, "ui_hud_clues.png");
+                hud.ToggleClueMenu();
+                hud.Toast("", 0f);
+                var tutorial = TutorialOverlay.Build(hudCanvas.transform, flow);
+                tutorial.ShowStatic(ScanJigsaw.Game.TutorialStep.AxisSwitch);
+                Shoot(cam, rt, "ui_tutorial_step.png");
+                tutorial.ShowStatic(ScanJigsaw.Game.TutorialStep.Done);
+                Shoot(cam, rt, "ui_tutorial_done.png");
             }
             catch (System.Exception e)
             {

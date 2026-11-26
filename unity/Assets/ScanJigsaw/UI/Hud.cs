@@ -162,7 +162,7 @@ namespace ScanJigsaw.UI
             if (Session == null) return;
             _count.text = $"{Session.PlacedCount} / {Session.Total}";
             _fill.anchorMax = new Vector2(Session.Total > 0 ? (float)Session.PlacedCount / Session.Total : 0f, 1f);
-            _timer.text = FormatTime(Session.ElapsedSeconds);
+            _timer.text = Session.Tutorial ? "Practice" : FormatTime(Session.ElapsedSeconds);
             bool ghostAllowed = RotationRules.GhostAllowed(Session.Rotation, Session.Total);
             if (_ghostButton.gameObject.activeSelf != ghostAllowed) _ghostButton.gameObject.SetActive(ghostAllowed);
             _ghostButton.color = Session.GhostVisible ? UiFactory.ButtonSelected : UiFactory.ButtonColor;

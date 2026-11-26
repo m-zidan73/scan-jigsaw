@@ -18,6 +18,7 @@ namespace ScanJigsaw.UI
         Text _status;
         RectTransform _panel;
         Button _continue;
+        GameObject _offer;
         readonly List<(RectTransform rt, float y)> _shiftable = new();
 
         public static ScanSelectScreen Build(Transform canvas, GameFlow flow)
@@ -57,8 +58,27 @@ namespace ScanJigsaw.UI
             Tooltip.Attach(import.gameObject, () => "Load your own scan (.glb, .gltf or .obj)");
 #endif
             var controls = UiFactory.Button(panel.transform, "Controls", flow.OpenSettings, 24);
-            UiFactory.Place((RectTransform)controls.transform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(200f, 52f));
+            UiFactory.Place((RectTransform)controls.transform, new Vector2(0.5f, 0f), new Vector2(-110f, 24f), new Vector2(200f, 52f));
             Tooltip.Attach(controls.gameObject, () => "Change keys, or pick the touchpad preset");
+            var tutorial = UiFactory.Button(panel.transform, "Tutorial", flow.StartTutorial, 24);
+            UiFactory.Place((RectTransform)tutorial.transform, new Vector2(0.5f, 0f), new Vector2(110f, 24f), new Vector2(200f, 52f));
+            Tooltip.Attach(tutorial.gameObject, () => "Learn the controls on a small practice puzzle");
+
+            // First launch: offer the tutorial once, as a dialog over a dimmed screen.
+            var backdrop = UiFactory.Panel(canvas, new Color(0f, 0f, 0f, 0.6f), "Tutorial Offer Backdrop");
+            UiFactory.Stretch(backdrop.rectTransform);
+            var offer = UiFactory.Panel(backdrop.transform, UiFactory.PanelColor, "Tutorial Offer");
+            UiFactory.Place(offer.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 270f));
+            var ask = UiFactory.Label(offer.transform, "New here? A short practice puzzle shows you the controls.", 28);
+            UiFactory.Place(ask.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(480f, 100f));
+            var welcome = UiFactory.Ribbon(offer.transform, "Welcome", 40);
+            UiFactory.Place(welcome.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 30f), new Vector2(420f, 84f));
+            var yes = UiFactory.Button(offer.transform, "Try it", () => { screen._offer.SetActive(false); flow.StartTutorial(); }, 28);
+            UiFactory.Place((RectTransform)yes.transform, new Vector2(0.5f, 0f), new Vector2(-115f, 24f), new Vector2(200f, 62f));
+            yes.GetComponent<Image>().color = UiFactory.ButtonSelected;
+            var no = UiFactory.Button(offer.transform, "Not now", () => { TutorialProgress.MarkSeen(); screen._offer.SetActive(false); }, 28);
+            UiFactory.Place((RectTransform)no.transform, new Vector2(0.5f, 0f), new Vector2(115f, 24f), new Vector2(200f, 62f));
+            screen._offer = backdrop.gameObject;
 
             screen._status = UiFactory.Label(panel.transform, "", 22);
             UiFactory.Place(screen._status.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 86f), new Vector2(580f, 32f));
@@ -80,11 +100,17 @@ namespace ScanJigsaw.UI
             float shift = hasSave ? ContinueRow : 0f;
             foreach (var (rt, y) in _shiftable) rt.anchoredPosition = new Vector2(0f, y - shift);
             _panel.sizeDelta = new Vector2(_panel.sizeDelta.x, BaseHeight + shift);
+            if (_offer != null) _offer.SetActive(TutorialProgress.ShouldOffer);
         }
 
         void OnEnable()
         {
             if (_panel != null) Refresh();
+        }
+
+        void OnDisable()
+        {
+            if (_offer != null) _offer.SetActive(false); // the offer lives on the canvas, outside this screen
         }
 
         public void SetStatus(string text) => _status.text = text;

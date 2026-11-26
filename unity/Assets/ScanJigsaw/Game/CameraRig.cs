@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace ScanJigsaw.Game
 {
+    public enum CameraMove { Orbit, Pan, Zoom, Frame }
+
     /// <summary>
     /// Smoothed puzzle camera. It keeps a target pose (position, yaw, pitch) and glides the real
     /// camera toward it, which gives zoom and orbit their "gliding" feel. Orbit turns the camera
@@ -31,6 +33,12 @@ namespace ScanJigsaw.Game
         Vector3 _pivot;
         float _panDepth = 2f;
         bool _orbiting;
+
+        /// <summary>
+        /// Raised when the player (or the game) moves the camera: Orbit with the degrees turned,
+        /// Pan with the metres moved, Zoom with the scroll sign (+1 in, -1 out), Frame with 0.
+        /// </summary>
+        public event System.Action<CameraMove, float> Moved;
 
         public Camera Camera => _cam != null ? _cam : (_cam = GetComponent<Camera>());
         public Vector3 Pivot => _pivot;
@@ -77,9 +85,11 @@ namespace ScanJigsaw.Game
             float newYaw = _targetYaw + mouseDelta.x * Sensitivity;
             float newPitch = Mathf.Clamp(_targetPitch - mouseDelta.y * Sensitivity * (InvertY ? -1f : 1f), MinPitch, MaxPitch);
             _targetPos = CameraMath.OrbitAround(_targetPos, _targetYaw, _targetPitch, _pivot, newYaw, newPitch);
+            float turned = Mathf.Abs(Mathf.DeltaAngle(_targetYaw, newYaw)) + Mathf.Abs(newPitch - _targetPitch);
             _targetYaw = newYaw;
             _targetPitch = newPitch;
             ClampHeight();
+            if (turned > 0f) Moved?.Invoke(CameraMove.Orbit, turned);
         }
 
         /// <summary>Starts a pan that keeps the grabbed point (at this camera distance) under the cursor.</summary>
@@ -88,14 +98,18 @@ namespace ScanJigsaw.Game
         public void Pan(Vector2 mouseDelta)
         {
             var rotation = Quaternion.Euler(_targetPitch, _targetYaw, 0f);
+            var before = _targetPos;
             _targetPos = CameraMath.Pan(_targetPos, rotation, mouseDelta, _panDepth, Camera.fieldOfView, Camera.pixelHeight);
             ClampHeight();
+            float moved = Vector3.Distance(before, _targetPos);
+            if (moved > 0f) Moved?.Invoke(CameraMove.Pan, moved);
         }
 
         public void ZoomAt(Vector3 point, float scrollSign)
         {
             _targetPos = CameraMath.ZoomToward(_targetPos, point, scrollSign, ZoomStep, MinDistance, MaxDistance);
             ClampHeight();
+            if (scrollSign != 0f) Moved?.Invoke(CameraMove.Zoom, Mathf.Sign(scrollSign));
         }
 
         /// <summary>Points the camera at the bounds from the current direction, far enough to fit them.</summary>
@@ -106,6 +120,7 @@ namespace ScanJigsaw.Game
             float distance = radius / Mathf.Sin(Camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
             _targetPos = b.center - rotation * Vector3.forward * Mathf.Min(distance, MaxDistance);
             ClampHeight();
+            Moved?.Invoke(CameraMove.Frame, 0f);
         }
 
         void ClampHeight()

@@ -50,6 +50,9 @@ namespace ScanJigsaw.Game
         public bool Completed => Total > 0 && PlacedCount == Total;
         public bool Paused { get; set; }
 
+        /// <summary>The practice puzzle: never saved, no hint time penalty, no timer shown.</summary>
+        public bool Tutorial;
+
         public event Action<PieceView, Vector3> PiecePlaced;
         public event Action CompletedEvent;
 
@@ -121,6 +124,7 @@ namespace ScanJigsaw.Game
         public void AddHint(float penaltySeconds)
         {
             HintsUsed++;
+            if (Tutorial) return;
             HintPenaltySeconds += penaltySeconds;
             ElapsedSeconds += penaltySeconds;
         }
