@@ -43,6 +43,7 @@ namespace ScanJigsaw.Game
             _ticks = new LineRenderer[Ticks];
             for (int i = 0; i < Ticks; i++) _ticks[i] = Line("Tick " + i, 2, 1);
             _arc = Line("Turn Arc", RingPoints, 2);
+            BuildHint();
 
             var labelGo = new GameObject("Turn Label");
             labelGo.transform.SetParent(transform, false);
@@ -74,6 +75,7 @@ namespace ScanJigsaw.Game
                 foreach (var t in _ticks) t.enabled = false;
                 _arc.enabled = _ringHalo.enabled = _arcHalo.enabled = false;
                 _label.gameObject.SetActive(false);
+                HideHint();
                 return;
             }
 
@@ -109,6 +111,8 @@ namespace ScanJigsaw.Game
                 _ticks[k].SetPosition(0, center + dir * r);
                 _ticks[k].SetPosition(1, center + dir * r * (1f + len));
             }
+
+            UpdateHint(held, center, r, axes[active]);
 
             // Arc and label while turning.
             bool turning = Interaction.RecentlyTurned && Mathf.Abs(Interaction.TurnedDegrees) > 0.01f;
@@ -172,6 +176,74 @@ namespace ScanJigsaw.Game
             lr.sortingOrder = order;
             lr.enabled = false;
             return lr;
+        }
+
+        // ---- Rotation hint (Easy only) ----
+        // A faint pale "ghost tick" with a dot on the active ring at the angle where the piece would
+        // match its slot. Angle 0 is the piece's current facing: its forward vector projected onto the
+        // ring plane (RotationHint.ReferenceDirection), marked by a short faint "now" stub inside the
+        // ring. The hint tick sits at that facing turned by the remaining turn, so turning the piece
+        // swings the "now" stub onto the hint tick. At 0 steps the tick flashes bright for a moment, then hides.
+
+        const float HintAlpha = 0.45f, HintFlashSeconds = 0.6f;
+        static readonly Color HintColor = new Color(0.92f, 0.95f, 1f);
+        LineRenderer _hintTick, _hintDot, _nowStub;
+        int? _hintSteps;
+        float _hintMatchedAt = -10f;
+
+        /// <summary>The ghost tick (exposed for tests).</summary>
+        public LineRenderer HintTick => _hintTick;
+
+        /// <summary>Whole steps the hint currently shows (null when hidden or no solution).</summary>
+        public int? HintSteps => _hintSteps;
+
+        void BuildHint()
+        {
+            _hintTick = Line("Hint Tick", 2, 1);
+            _hintDot = Line("Hint Dot", 2, 1);
+            _nowStub = Line("Now Stub", 2, 1);
+        }
+
+        void HideHint()
+        {
+            _hintTick.enabled = _hintDot.enabled = _nowStub.enabled = false;
+            _hintSteps = null;
+        }
+
+        void UpdateHint(PieceView held, Vector3 center, float r, Vector3 axis)
+        {
+            if (!RotationHint.Enabled(Interaction.Level)) { HideHint(); return; }
+            var rot = held.transform.rotation;
+            var hintDir = RotationHint.HintDirection(rot, held.SlotRotation, axis);
+            int? steps = RotationHint.StepsToSlot(rot, held.SlotRotation, axis);
+            if (steps == 0 && _hintSteps != 0) _hintMatchedAt = Time.time;
+            _hintSteps = steps;
+            if (hintDir == null) { HideHint(); return; }
+
+            float sinceMatch = Time.time - _hintMatchedAt;
+            bool matched = steps == 0;
+            if (matched && sinceMatch > HintFlashSeconds) { HideHint(); _hintSteps = 0; return; }
+
+            var color = HintColor;
+            color.a = matched ? Mathf.Lerp(1f, 0f, sinceMatch / HintFlashSeconds) : HintAlpha;
+            if (matched) color *= 2f;
+            var dir = hintDir.Value;
+            _hintTick.enabled = _hintDot.enabled = true;
+            SetColor(_hintTick, color, ThinWidth * 1.2f);
+            _hintTick.SetPosition(0, center + dir * r);
+            _hintTick.SetPosition(1, center + dir * r * 1.3f);
+            // A dot: a very short, wide line at the outer end of the tick.
+            SetColor(_hintDot, color, ThinWidth * 3.5f);
+            _hintDot.SetPosition(0, center + dir * r * 1.33f);
+            _hintDot.SetPosition(1, center + dir * r * 1.335f);
+
+            var now = RotationHint.ReferenceDirection(rot, axis);
+            var nowColor = HintColor;
+            nowColor.a = HintAlpha * 0.7f;
+            _nowStub.enabled = !matched;
+            SetColor(_nowStub, nowColor, ThinWidth * 1.2f);
+            _nowStub.SetPosition(0, center + now * r * 0.8f);
+            _nowStub.SetPosition(1, center + now * r * 0.95f);
         }
 
         void OnDestroy()
