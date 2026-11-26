@@ -275,14 +275,15 @@ namespace ScanJigsaw.UI
         }
 
         /// <summary>
-        /// Spreads the loose pieces out around the stand again and turns each one so its textured
-        /// front faces the current view (still on the 15° grid of the allowed axes).
+        /// Lines the loose pieces up in rows in front of the stand, on the camera's side, so all of
+        /// them are in view, and turns each one so its textured front faces the current view (still
+        /// on the 15° grid of the allowed axes). Too many to fit in front: spread all round instead.
         /// </summary>
         public void Tidy()
         {
             if (Session == null || State != FlowState.Playing) return;
             if (Rig != null) Session.ToCamera = -Rig.TargetForward;
-            foreach (var (piece, pos, rot) in PuzzleBuilder.ScatterPoses(Session, ++_tidySeed, keepRotation: false))
+            foreach (var (piece, pos, rot) in PuzzleBuilder.ScatterPoses(Session, ++_tidySeed, keepRotation: false, inFront: true))
                 if (piece != Interaction.Held) Interaction.StartGlide(piece.transform, pos, rot, 0.4f, null);
         }
 

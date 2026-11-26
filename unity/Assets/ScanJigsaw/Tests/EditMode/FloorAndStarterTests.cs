@@ -98,6 +98,29 @@ namespace ScanJigsaw.Tests
         }
 
         [Test]
+        public void FrontArc_TidiesEveryPieceOntoTheCamerasSide()
+        {
+            var front = new Vector2(0.6f, -0.8f);
+            var radii = new List<float>();
+            for (int i = 0; i < 12; i++) radii.Add(0.08f + 0.01f * (i % 3));
+            var spots = ScatterLayout.FrontArc(radii, 0.7f, front);
+            Assert.IsNotNull(spots);
+            Assert.AreEqual(radii.Count, spots.Count);
+            for (int i = 0; i < spots.Count; i++)
+            {
+                Assert.LessOrEqual(Vector2.Angle(spots[i], front), ScatterLayout.FrontHalfAngle + 0.5f, $"piece {i} is in front, not behind the stand");
+                Assert.Greater(spots[i].magnitude, 0.7f + radii[i], "off the stand");
+                for (int j = i + 1; j < spots.Count; j++)
+                    Assert.GreaterOrEqual((spots[i] - spots[j]).magnitude, radii[i] + radii[j], $"pieces {i} and {j} don't overlap");
+            }
+            Assert.Less(Vector2.Angle(spots[0], front), 1f, "the first piece (a starter) sits straight ahead");
+
+            var many = new List<float>();
+            for (int i = 0; i < 200; i++) many.Add(0.1f);
+            Assert.IsNull(ScatterLayout.FrontArc(many, 0.7f, front), "too many to fit in front: the caller spreads them all around instead");
+        }
+
+        [Test]
         public void StarterMarks_OutlineTheSlotsFootprint()
         {
             var pts = new List<Vector2> { new(0, 0), new(1, 0), new(1, 1), new(0, 1), new(0.5f, 0.5f), new(0.2f, 0.7f) };

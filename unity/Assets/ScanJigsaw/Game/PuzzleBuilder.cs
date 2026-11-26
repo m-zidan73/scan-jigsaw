@@ -128,7 +128,10 @@ namespace ScanJigsaw.Game
         /// around the session's allowed axes (so the slot rotation stays reachable), chosen so the
         /// textured front faces the camera.
         /// </summary>
-        public static List<(PieceView piece, Vector3 position, Quaternion rotation)> ScatterPoses(PuzzleSession session, int seed, bool keepRotation)
+        /// <param name="inFront">Tidy: lay the pieces in rows on the camera's side of the stand (see
+        /// <see cref="ScatterLayout.FrontArc"/>), starters in the middle of the first row; falls back
+        /// to the all-round layout when there are too many to fit.</param>
+        public static List<(PieceView piece, Vector3 position, Quaternion rotation)> ScatterPoses(PuzzleSession session, int seed, bool keepRotation, bool inFront = false)
         {
             var loose = new List<PieceView>();
             var starters = new List<PieceView>();
@@ -136,18 +139,31 @@ namespace ScanJigsaw.Game
             foreach (var p in session.Pieces)
                 if (!p.Placed && p.gameObject.layer != Layers.Placed)
                     (session.StarterIds.Contains(p.Id) ? starters : loose).Add(p);
+            List<Vector2> spots = null;
+            var front = new Vector2(session.ToCamera.x, session.ToCamera.z);
+            if (inFront)
+            {
+                var all = new List<PieceView>(starters);
+                all.AddRange(loose);
+                var allRadii = new List<float>(all.Count);
+                foreach (var p in all) allRadii.Add(FootprintRadius(p));
+                spots = ScatterLayout.FrontArc(allRadii, session.StandRadius, front);
+                if (spots != null) loose = all;
+            }
+            if (spots == null)
+            {
             // Starter pieces first, in a row at the front of the table; the rest scatter around them.
             var starterRadii = new List<float>(starters.Count);
             foreach (var p in starters) starterRadii.Add(FootprintRadius(p));
-            var front = new Vector2(session.ToCamera.x, session.ToCamera.z);
             var row = ScatterLayout.FrontRow(starterRadii, session.StandRadius, front);
             var reserved = new List<(Vector2, float)>(row.Count);
             for (int i = 0; i < row.Count; i++) reserved.Add((row[i], starterRadii[i]));
             var radii = new List<float>(loose.Count);
             foreach (var p in loose) radii.Add(FootprintRadius(p));
-            var spots = ScatterLayout.Positions(radii, session.StandRadius, seed, reserved);
+            spots = ScatterLayout.Positions(radii, session.StandRadius, seed, reserved);
             loose.InsertRange(0, starters);
             spots.InsertRange(0, row);
+            }
             var rng = new System.Random(seed * 7919 + 1);
             var result = new List<(PieceView, Vector3, Quaternion)>(loose.Count);
             for (int i = 0; i < loose.Count; i++)

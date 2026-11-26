@@ -100,6 +100,52 @@ namespace ScanJigsaw.Game
             return result;
         }
 
+        /// <summary>Half the width of the arc Tidy fills in front of the stand (degrees either side of the camera direction).</summary>
+        public const float FrontHalfAngle = 70f;
+
+        /// <summary>Tidy never uses more rings than this in front; beyond it the pieces need the whole table.</summary>
+        public const int MaxFrontRings = 3;
+
+        /// <summary>
+        /// Tidy's layout: the pieces in rows on the camera's side of the stand, within
+        /// <see cref="FrontHalfAngle"/> of <paramref name="front"/>, filling the ring nearest the
+        /// stand first. Each row is centred on the camera direction with the earliest pieces in
+        /// the middle, so the first piece sits straight ahead. Null when they don't fit in
+        /// <see cref="MaxFrontRings"/> rows.
+        /// </summary>
+        public static List<Vector2> FrontArc(IReadOnlyList<float> radii, float standRadius, Vector2 front)
+        {
+            var result = new List<Vector2>(new Vector2[radii.Count]);
+            if (radii.Count == 0) return result;
+            float maxR = 0f;
+            foreach (var r in radii) maxR = Mathf.Max(maxR, r);
+            var dir = front.sqrMagnitude > 1e-8f ? front.normalized : Vector2.down;
+            float centre = Mathf.Atan2(dir.y, dir.x);
+            float maxArc = 2f * FrontHalfAngle * Mathf.Deg2Rad;
+            float ring = standRadius + maxR + RingGap;
+            int next = 0;
+            for (int row = 0; row < MaxFrontRings && next < radii.Count; row++, ring += 2f * maxR + RingGap)
+            {
+                // As many pieces as fit in the arc, counted at the largest size so any seating order fits.
+                float widest = Step(maxR, maxR, ring), edges = 2f * Mathf.Asin(Mathf.Min(1f, maxR / ring));
+                int fit = Mathf.Max(1, 1 + Mathf.FloorToInt((maxArc - edges) / widest));
+                var members = new List<int>();
+                for (int i = next; i < radii.Count && members.Count < fit; i++) members.Add(i);
+                next += members.Count;
+                // Earliest in the middle: ..., 3, 1, 0, 2, 4, ...
+                var seats = new List<int>();
+                for (int k = members.Count % 2 == 0 ? members.Count - 1 : members.Count - 2; k >= 1; k -= 2) seats.Add(members[k]);
+                for (int k = 0; k < members.Count; k += 2) seats.Add(members[k]);
+                var angles = new float[seats.Count];
+                for (int k = 1; k < seats.Count; k++) angles[k] = angles[k - 1] + Step(radii[seats[k - 1]], radii[seats[k]], ring);
+                int middle = seats.IndexOf(members[0]);
+                for (int k = 0; k < seats.Count; k++) result[seats[k]] = At(ring, centre + angles[k] - angles[middle]);
+            }
+            return next < radii.Count ? null : result;
+        }
+
+        static float Step(float a, float b, float ring) => 2f * Mathf.Asin(Mathf.Min(1f, (a + b + Gap) / (2f * ring))) * 1.02f;
+
         static Vector2 At(float ring, float angle) => new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * ring;
     }
 }

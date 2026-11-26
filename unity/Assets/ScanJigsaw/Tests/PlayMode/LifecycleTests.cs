@@ -170,6 +170,28 @@ namespace ScanJigsaw.Tests
         }
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator Tidy_LinesTheLoosePiecesUpInFrontOfTheCamera()
+        {
+            yield return StartPuzzle(25);
+            var session = _flow.Session;
+            for (int i = 0; i < 15; i++) session.MarkPlaced(session.Pieces[i], session.Pieces[i].SlotPosition, notify: false);
+            var rig = Object.FindFirstObjectByType<CameraRig>();
+            rig.Orbit(new Vector2(400f, 0f)); // look from another side first
+            yield return new WaitForSeconds(1.5f);
+            _flow.Tidy();
+            yield return new WaitForSeconds(0.8f);
+            var front = new Vector2(-rig.TargetForward.x, -rig.TargetForward.z);
+            foreach (var p in session.Pieces)
+            {
+                if (p.Placed) continue;
+                var at = new Vector2(p.transform.position.x, p.transform.position.z);
+                Assert.LessOrEqual(Vector2.Angle(at, front), ScatterLayout.FrontHalfAngle + 1f, $"piece {p.Id} is on the camera's side");
+                var v = rig.Camera.WorldToViewportPoint(p.transform.position);
+                Assert.IsTrue(v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f, $"piece {p.Id} is in view ({v})");
+            }
+        }
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator Tidy_TurnsLoosePiecesToFaceTheCamera()
         {
             yield return StartPuzzle(25, RotationLevel.Hard);
