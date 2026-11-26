@@ -38,7 +38,7 @@ The setup screen offers three presets, each saying what it means:
 | **Medium** | 50 | X and Y | on request (ghost button) |
 | **Hard** | 100 | X, Y and Z | none |
 
-**Advanced** opens separate rows for the piece count and the axes; a mix that isn't a preset shows as "Custom". The axes are the ones a held piece can turn around. Pieces start turned on the same 15° grid, only around those axes. Easy also shows the ghost model from the start; on Medium it starts hidden, and the ghost button in the bottom bar shows or hides it as a hint. Hard and 100-piece puzzles have no ghost and no ghost button. While holding a piece, coloured rings show the axes (X red, Y green, Z blue); the active one is bright, with a tick every 15°, and an arc and label show how far you have turned.
+**Advanced** opens separate rows for the piece count and the axes; a mix that isn't a preset shows as "Custom". The axes are the ones a held piece can turn around. Pieces start turned on the same 15° grid, only around those axes. Easy also shows the ghost model from the start; on Medium it starts hidden, and the ghost button in the bottom bar shows or hides it as a hint. Hard and 100-piece puzzles have no ghost and no ghost button. While holding a piece, coloured rings show the axes (X red, Y green, Z blue); the active one is bright, with a tick every 15°, and an arc and label show how far you have turned. On Easy (one axis) the ring also shows a turn hint: a faint pale tick with a dot marks where the piece's facing (a short stub inside the ring) has to go to match its slot; it flashes when the angle is right, then hides. Medium and Hard have no turn hint.
 
 ### Help with depth and placement
 
