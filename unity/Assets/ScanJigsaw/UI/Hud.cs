@@ -6,13 +6,16 @@ namespace ScanJigsaw.UI
 {
     /// <summary>
     /// In-game bar: Menu, "placed / total" with a progress bar, and the timer at the top;
-    /// Clues, Hint, Tidy and Restart (with a confirm) at the bottom. Also hosts the clue cards.
+    /// Clues, Hint, Tidy, Restart (with a confirm) and the ghost button at the bottom. Also hosts
+    /// the clue cards. The ghost button shows or hides the ghost model and lights up while it is
+    /// shown; it is hidden on Hard and with 100 pieces, where there is no ghost.
     /// </summary>
     public sealed class Hud : MonoBehaviour
     {
         Text _count, _timer;
         RectTransform _fill;
         GameObject _confirm;
+        Image _ghostButton;
         public ClueTray Clues { get; private set; }
         public PuzzleSession Session { get; set; }
 
@@ -41,7 +44,7 @@ namespace ScanJigsaw.UI
             UiFactory.Place(hud._timer.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(130f, 50f));
 
             var bottom = UiFactory.Panel(root, UiFactory.PanelColor, "Bottom Bar");
-            UiFactory.Place(bottom.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(760f, 84f));
+            UiFactory.Place(bottom.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(840f, 84f));
             string[] labels = { "Clues", "Hint", "Tidy", "Restart" };
             System.Action[] actions = { () => hud.Clues.Toggle(), flow.Hint, flow.Tidy, () => hud._confirm.SetActive(true) };
             for (int i = 0; i < labels.Length; i++)
@@ -49,6 +52,10 @@ namespace ScanJigsaw.UI
                 var b = UiFactory.Button(bottom.transform, labels[i], actions[i], 28);
                 UiFactory.Place((RectTransform)b.transform, new Vector2(0f, 0.5f), new Vector2(16f + i * 184f, 0f), new Vector2(168f, 60f));
             }
+            var ghost = UiFactory.IconButton(bottom.transform, UiFactory.GhostIcon(), "Ghost",
+                () => { if (hud.Session != null) hud.Session.GhostVisible = !hud.Session.GhostVisible; });
+            UiFactory.Place((RectTransform)ghost.transform, new Vector2(0f, 0.5f), new Vector2(16f + 4 * 184f, 0f), new Vector2(72f, 60f));
+            hud._ghostButton = ghost.GetComponent<Image>();
 
             var confirm = UiFactory.Panel(root, UiFactory.PanelColor, "Restart Confirm");
             UiFactory.Place(confirm.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 220f));
@@ -69,6 +76,9 @@ namespace ScanJigsaw.UI
             _count.text = $"{Session.PlacedCount} / {Session.Total}";
             _fill.anchorMax = new Vector2(Session.Total > 0 ? (float)Session.PlacedCount / Session.Total : 0f, 1f);
             _timer.text = FormatTime(Session.ElapsedSeconds);
+            bool ghostAllowed = RotationRules.GhostAllowed(Session.Rotation, Session.Total);
+            if (_ghostButton.gameObject.activeSelf != ghostAllowed) _ghostButton.gameObject.SetActive(ghostAllowed);
+            _ghostButton.color = Session.GhostVisible ? UiFactory.ButtonSelected : UiFactory.ButtonColor;
         }
 
         public static string FormatTime(float seconds)

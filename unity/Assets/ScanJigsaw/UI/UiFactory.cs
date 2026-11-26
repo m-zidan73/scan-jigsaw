@@ -81,6 +81,47 @@ namespace ScanJigsaw.UI
             return t;
         }
 
+        /// <summary>A button showing <paramref name="icon"/> instead of text.</summary>
+        public static Button IconButton(Transform parent, Texture2D icon, string name, Action onClick)
+        {
+            var button = Button(parent, "", onClick);
+            button.gameObject.name = name + " Button";
+            var go = new GameObject("Icon", typeof(RectTransform), typeof(RawImage));
+            go.transform.SetParent(button.transform, false);
+            var raw = go.GetComponent<RawImage>();
+            raw.texture = icon;
+            raw.raycastTarget = false;
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(44f, 44f);
+            return button;
+        }
+
+        static Texture2D _ghostIcon;
+
+        /// <summary>A small white ghost (round head, wavy hem, two eyes) drawn once in code.</summary>
+        public static Texture2D GhostIcon()
+        {
+            if (_ghostIcon != null) return _ghostIcon;
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Ghost Icon", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f; // -1..1, v up
+                bool head = u * u + (v - 0.15f) * (v - 0.15f) < 0.62f * 0.62f && v >= 0.15f;
+                float hem = -0.78f + 0.12f * Mathf.Cos(u * Mathf.PI * 3f);
+                bool body = Mathf.Abs(u) < 0.62f && v < 0.15f && v > hem;
+                bool eye = (u + 0.22f) * (u + 0.22f) + (v - 0.2f) * (v - 0.2f) < 0.012f
+                        || (u - 0.22f) * (u - 0.22f) + (v - 0.2f) * (v - 0.2f) < 0.012f;
+                px[y * n + x] = (head || body) && !eye ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return _ghostIcon = tex;
+        }
+
         public static Button Button(Transform parent, string label, Action onClick, int fontSize = 30)
         {
             var img = Panel(parent, ButtonColor, label + " Button");

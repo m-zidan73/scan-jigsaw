@@ -22,6 +22,8 @@ namespace ScanJigsaw.Game
         public float PixelsPerStep = 40f;
         /// <summary>How long a step takes to ease in.</summary>
         public float StepSeconds = 0.08f;
+        /// <summary>Cursor travel over which a picked piece eases from where it lay onto the cursor.</summary>
+        public float GrabBlendPixels = 120f;
         public float FollowSharpness = 18f;
 
         PuzzleSession _session;
@@ -71,6 +73,9 @@ namespace ScanJigsaw.Game
         Vector2 _pressPos;
         Vector2 _rotateCursor;
         float _dragPixels;
+        Vector3 _grabOffset;
+        Vector2 _grabScreen;
+        float _grabTravel;
         float _lastStepTime = -10f;
         bool _turning;
         Quaternion _turnFrom, _turnTo;
@@ -164,7 +169,7 @@ namespace ScanJigsaw.Game
 
             var before = _sm.State;
             var after = _sm.LeftDown(target);
-            if (after == InteractionState.Dragging) PickUp(piece);
+            if (after == InteractionState.Dragging) PickUp(piece, pos);
             else if (after == InteractionState.Panning) Rig.BeginPan(panDepth);
             Transition(after, before);
         }
@@ -214,11 +219,20 @@ namespace ScanJigsaw.Game
 
         // ---- holding -----------------------------------------------------------------------
 
-        void PickUp(PieceView p)
+        void PickUp(PieceView p) => PickUp(p, Cam != null ? (Vector2)Cam.WorldToScreenPoint(p.transform.position) : Vector2.zero);
+
+        void PickUp(PieceView p, Vector2 screen)
         {
             Held = p;
             p.gameObject.layer = Layers.Held;
             HeldTarget = p.transform.position + Vector3.up * 0.03f;
+            // Lift in place: remember how far the piece is from the surface point under the cursor,
+            // and fade that offset out as the cursor moves (otherwise the piece jumps to the
+            // table or ghost behind it the moment it is pressed).
+            _grabScreen = screen;
+            _grabTravel = 0f;
+            _grabOffset = Vector3.zero;
+            if (RideTarget(screen, out var under)) _grabOffset = HeldTarget - under;
             if (ActiveAxis >= RotationRules.Axes(Level).Length) ActiveAxis = 0;
             TurnedDegrees = 0f;
             _turning = false;
@@ -230,16 +244,35 @@ namespace ScanJigsaw.Game
         void MoveHeld(Vector2 pos)
         {
             if (Held == null) return;
+            if (RideTarget(pos, out var target))
+            {
+                _grabTravel = Mathf.Max(_grabTravel, (pos - _grabScreen).magnitude);
+                HeldTarget = target + _grabOffset * SurfaceRide.GrabBlend(_grabTravel, GrabBlendPixels);
+            }
+            if (!MagnetActive)
+                Held.transform.position = CameraMath.Damp(Held.transform.position, HeldTarget, FollowSharpness, Time.deltaTime);
+        }
+
+        /// <summary>Where the held piece would ride for the cursor at <paramref name="pos"/>: on the surface under it, else the table plane.</summary>
+        bool RideTarget(Vector2 pos, out Vector3 target)
+        {
+            target = default;
+            if (Held == null || Cam == null) return false;
             var ray = Cam.ScreenPointToRay(pos);
             var verts = Vertices(Held);
             var rot = Held.transform.rotation;
             if (Physics.Raycast(ray, out var hit, 100f, Layers.RideMask))
-                HeldTarget = SurfaceRide.Target(hit.point, hit.normal,
+            {
+                target = SurfaceRide.Target(hit.point, hit.normal,
                     SurfaceRide.Clearance(hit.collider.gameObject.layer, SurfaceRide.ExtentAlong(verts, rot, hit.normal)), SurfaceRide.Hover);
-            else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter))
-                HeldTarget = SurfaceRide.Target(ray.GetPoint(enter), Vector3.up, SurfaceRide.ExtentAlong(verts, rot, Vector3.up), SurfaceRide.Hover);
-            if (!MagnetActive)
-                Held.transform.position = CameraMath.Damp(Held.transform.position, HeldTarget, FollowSharpness, Time.deltaTime);
+                return true;
+            }
+            if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float enter))
+            {
+                target = SurfaceRide.Target(ray.GetPoint(enter), Vector3.up, SurfaceRide.ExtentAlong(verts, rot, Vector3.up), SurfaceRide.Hover);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Right-drag: horizontal drag turns around Y and Z, vertical drag tips around X.</summary>
@@ -309,6 +342,19 @@ namespace ScanJigsaw.Game
             if (after == InteractionState.Dragging) PickUp(p);
             Transition(after, before);
         }
+
+        /// <summary>Picks up <paramref name="p"/> as if pressed at <paramref name="screen"/> (tests and automation).</summary>
+        public void BeginHold(PieceView p, Vector2 screen)
+        {
+            if (p == null || p.Placed || _sm.IsHolding) return;
+            var before = _sm.State;
+            var after = _sm.LeftDown(PressTarget.LoosePiece);
+            if (after == InteractionState.Dragging) PickUp(p, screen);
+            Transition(after, before);
+        }
+
+        /// <summary>Moves the held piece as if the cursor were at <paramref name="screen"/> (tests and automation).</summary>
+        public void DragTo(Vector2 screen) => MoveHeld(screen);
 
         /// <summary>Lets go of the held piece right now (the snap system calls this at the lock distance).</summary>
         public void DropHeld()

@@ -20,6 +20,18 @@ namespace ScanJigsaw.Game
         /// </summary>
         public static float Clearance(int layer, float extentAlongNormal) => layer == Layers.Ghost ? 0f : extentAlongNormal;
 
+        /// <summary>
+        /// How much of the grab offset (piece position minus the surface point under the cursor at
+        /// pick-up) is still applied after the cursor has travelled <paramref name="travelledPixels"/>.
+        /// 1 at the press, so the piece lifts in place; eases to 0, so it then rides the cursor.
+        /// </summary>
+        public static float GrabBlend(float travelledPixels, float blendPixels)
+        {
+            if (blendPixels <= 0f) return 0f;
+            float t = Mathf.Clamp01(travelledPixels / blendPixels);
+            return 1f - t * t * (3f - 2f * t);
+        }
+
         /// <summary>How far the rotated piece reaches past its pivot against <paramref name="direction"/> (toward the surface).</summary>
         public static float ExtentAlong(Vector3[] localVertices, Quaternion rotation, Vector3 direction)
         {

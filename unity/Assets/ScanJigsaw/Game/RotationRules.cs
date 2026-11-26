@@ -44,5 +44,19 @@ namespace ScanJigsaw.Game
             if (level >= RotationLevel.Hard) q *= Quaternion.AngleAxis(Step(), Vector3.forward);
             return q;
         }
+
+        /// <summary>Whether the ghost model is available at all: not on Hard, and not with 100 pieces.</summary>
+        public static bool GhostAllowed(RotationLevel level, int pieceCount) => level != RotationLevel.Hard && pieceCount < 100;
+
+        /// <summary>The ghost shows from the start only on Easy (when allowed); Medium reveals it with the ghost button.</summary>
+        public static bool GhostAtStart(RotationLevel level, int pieceCount) => level == RotationLevel.Easy && GhostAllowed(level, pieceCount);
+
+        /// <summary>The axes a level allows, as shown on the setup screen.</summary>
+        public static string AxesLabel(RotationLevel level) => level switch
+        {
+            RotationLevel.Easy => "1 axis (Y)",
+            RotationLevel.Medium => "X and Y axes",
+            _ => "X, Y and Z axes",
+        };
     }
 }

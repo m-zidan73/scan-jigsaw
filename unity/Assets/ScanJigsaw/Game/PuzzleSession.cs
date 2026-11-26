@@ -20,6 +20,8 @@ namespace ScanJigsaw.Game
 
         /// <summary>Four views of the finished model, captured before the pieces are scattered.</summary>
         public Texture2D[] Clues;
+        /// <summary>Card title for each clue photo (same order as <see cref="Clues"/>).</summary>
+        public string[] ClueTitles;
 
         /// <summary>False when the clue photos were handed on to a restarted session.</summary>
         public bool OwnsClues = true;

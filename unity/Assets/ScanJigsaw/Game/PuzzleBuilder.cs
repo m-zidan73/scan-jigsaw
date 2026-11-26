@@ -71,7 +71,13 @@ namespace ScanJigsaw.Game
             session.GhostVisible = true;
 
             // Photograph the finished model for the clue cards while every piece is still in its slot.
-            if (captureClues) session.Clues = ClueCapture.Capture(bounds, 1 << Layers.Loose);
+            if (captureClues)
+            {
+                float front = ClueCapture.FindFrontYaw(bounds, 1 << Layers.Loose);
+                var views = ClueCapture.Views(scan.Mesh.TriangleCount, front);
+                session.Clues = ClueCapture.Capture(bounds, 1 << Layers.Loose, views);
+                session.ClueTitles = System.Array.ConvertAll(views, v => v.Title);
+            }
             if (scatter) Scatter(session, seed);
             return session;
         }

@@ -43,7 +43,8 @@ namespace ScanJigsaw.Tests
                     $"piece {p.Id} position {pos} rotation {p.transform.rotation} mesh bounds {mb} slot {p.SlotPosition}");
                 Assert.IsTrue(mb.extents.magnitude < 5f, $"piece {p.Id} mesh bounds {mb}");
             }
-            Assert.AreEqual(4, session.Clues.Length);
+            Assert.That(session.Clues.Length, Is.InRange(3, 5));
+            Assert.AreEqual(session.Clues.Length, session.ClueTitles.Length);
             int completedCount = 0;
             session.CompletedEvent += () => completedCount++;
             yield return new WaitForSeconds(0.5f);

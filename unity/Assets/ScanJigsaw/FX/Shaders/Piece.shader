@@ -1,7 +1,7 @@
 // Lit shader for puzzle pieces (scan surface and the plain "card" walls).
 // - _BaseMap x _BaseColor x vertex colour, lit by the main light with shadows plus ambient.
 // - _Glow / _GlowColor: emissive rim used for hover, hints and the snap flash (set per renderer).
-// - Two-sided: pieces are bare scan surface, so the back is drawn too, as plain grey-brown
+// - Two-sided: pieces are bare scan surface, so the back is drawn too, as very dark brown
 //   card with a fine grain and flat, dim lighting, so it never reads as the scan's front.
 // - Front: wrapped diffuse (shadowed sides stay readable), a soft sky fill and a light rim
 //   that lifts the silhouette off the table.
@@ -130,8 +130,8 @@ Shader "ScanJigsaw/Piece"
                 {
                     // Card back: no scan texture, a faint grain so it reads as material, flat dim light.
                     float grain = frac(sin(dot(floor(i.positionWS * 400), float3(12.9898, 78.233, 37.719))) * 43758.5453);
-                    half3 card = half3(0.46, 0.38, 0.31) * (0.92 + 0.08 * grain);
-                    lit = card * (0.45 + 0.25 * saturate(dot(n, light.direction)) * light.shadowAttenuation);
+                    half3 card = half3(0.2, 0.15, 0.12) * (0.9 + 0.1 * grain);
+                    lit = card * (0.35 + 0.2 * saturate(dot(n, light.direction)) * light.shadowAttenuation);
                 }
                 half3 emission = _GlowColor.rgb * _Glow * (0.35 + rim);
                 if (_Placed > 0.5)

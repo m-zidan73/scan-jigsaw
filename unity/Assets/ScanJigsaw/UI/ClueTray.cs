@@ -3,15 +3,14 @@ using UnityEngine;
 
 namespace ScanJigsaw.UI
 {
-    /// <summary>The four clue cards, stacked at the left edge. Toggle shows or hides them all.</summary>
+    /// <summary>The clue cards (3 to 5), stacked in two columns at the left edge. Toggle shows or hides them all.</summary>
     public sealed class ClueTray : MonoBehaviour
     {
-        static readonly string[] Titles = { "Front", "Right", "Back", "Left" };
         readonly List<ClueCard> _cards = new();
 
         public bool Visible { get; private set; }
 
-        public void Init(Texture2D[] clues)
+        public void Init(Texture2D[] clues, string[] titles = null)
         {
             foreach (var c in _cards) if (c != null) Destroy(c.gameObject);
             _cards.Clear();
@@ -19,7 +18,7 @@ namespace ScanJigsaw.UI
             for (int i = 0; i < clues.Length; i++)
             {
                 var pos = new Vector2(24f + (i % 2) * (ClueCard.BaseSize + 16f), -110f - (i / 2) * (ClueCard.BaseSize + 52f));
-                _cards.Add(ClueCard.Create(transform, clues[i], pos, Titles[i % Titles.Length]));
+                _cards.Add(ClueCard.Create(transform, clues[i], pos, titles != null && i < titles.Length ? titles[i] : "View " + (i + 1)));
             }
             SetVisible(false);
         }

@@ -108,10 +108,11 @@ namespace ScanJigsaw.UI
             ShowPreview();
         }
 
-        public void PlayFromDifficulty(int pieceCount, bool ghostVisible, RotationLevel rotation)
+        /// <summary>Starts from the setup screen. The ghost shows from the start only on Easy, and never on Hard or with 100 pieces.</summary>
+        public void PlayFromDifficulty(int pieceCount, RotationLevel rotation)
         {
             _rotation = rotation;
-            _ = StartWithScan(pieceCount, ghostVisible);
+            _ = StartWithScan(pieceCount, RotationRules.GhostAtStart(rotation, pieceCount));
         }
 
         /// <summary>Loads a scan from disk and starts a puzzle with it (used by tests and automation).</summary>
@@ -146,18 +147,18 @@ namespace ScanJigsaw.UI
             }
         }
 
-        void BuildSession(Texture2D[] reuseClues = null)
+        void BuildSession(Texture2D[] reuseClues = null, string[] reuseTitles = null)
         {
             if (reuseClues != null && Session != null) Session.OwnsClues = false;
             ClearSession();
             HidePreview();
             Session = PuzzleBuilder.Build(_scan, _cut, null, StandTop, StandRadius, Fx, Seed, captureClues: reuseClues == null, rotation: _rotation);
-            if (reuseClues != null) Session.Clues = reuseClues;
+            if (reuseClues != null) { Session.Clues = reuseClues; Session.ClueTitles = reuseTitles; }
             Session.GhostVisible = _ghost;
             Session.CompletedEvent += OnCompleted;
             Interaction.Session = Session;
             _hud.Session = Session;
-            _hud.Clues.Init(Session.Clues);
+            _hud.Clues.Init(Session.Clues, Session.ClueTitles);
             SetState(FlowState.Playing);
             Interaction.FrameAll();
         }
@@ -169,7 +170,7 @@ namespace ScanJigsaw.UI
             if (_cut == null) return;
             // Same cut and seed: the same pieces back on the table, and the same clue photos
             // (re-capturing now would also catch the old pieces, which are destroyed only at frame end).
-            BuildSession(Session != null ? Session.Clues : null);
+            BuildSession(Session != null ? Session.Clues : null, Session != null ? Session.ClueTitles : null);
         }
 
         public void Hint()

@@ -43,6 +43,29 @@ namespace ScanJigsaw.Tests
         }
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator PickUp_WithoutMovingTheCursor_PieceStaysUnderIt()
+        {
+            yield return StartPuzzle(25);
+            var interaction = Object.FindFirstObjectByType<InteractionController>();
+            var cam = Object.FindFirstObjectByType<CameraRig>().Camera;
+            yield return new WaitForSeconds(2f); // let the opening camera glide finish
+            // The biggest loose piece: the one whose pivot sits furthest from the table behind it.
+            PieceView piece = null;
+            foreach (var p in _flow.Session.Pieces)
+                if (piece == null || p.Radius > piece.Radius) piece = p;
+            var start = piece.transform.position;
+            Vector2 screen = cam.WorldToScreenPoint(start);
+            interaction.BeginHold(piece, screen);
+            for (int i = 0; i < 20; i++)
+            {
+                interaction.DragTo(screen);
+                yield return null;
+            }
+            Assert.Less(Vector3.Distance(start, piece.transform.position), 0.04f,
+                $"pressing on a piece lifts it in place instead of jumping to the surface behind the cursor");
+        }
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator Release_AwayFromSlot_PieceStaysPut()
         {
             yield return StartPuzzle(25);

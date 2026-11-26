@@ -7,7 +7,7 @@ namespace ScanJigsaw.Tests
     public class ClueCaptureTests
     {
         [Test]
-        public void Capture_FourDistinctViewsWithTheModelCentred()
+        public void Capture_FiveDistinctViewsWithTheModelCentred()
         {
             // An L-shaped model so each side looks different.
             var a = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -19,8 +19,8 @@ namespace ScanJigsaw.Tests
             try
             {
                 var bounds = new Bounds(new Vector3(0.3f, 0.5f, 0f), new Vector3(1.6f, 1f, 1f));
-                var clues = ClueCapture.Capture(bounds, 1 << Layers.Loose, 64);
-                Assert.AreEqual(4, clues.Length);
+                var clues = ClueCapture.Capture(bounds, 1 << Layers.Loose, ClueCapture.Views(200000, 0f), 64);
+                Assert.AreEqual(5, clues.Length);
                 foreach (var t in clues)
                 {
                     Assert.AreEqual(64, t.width);
