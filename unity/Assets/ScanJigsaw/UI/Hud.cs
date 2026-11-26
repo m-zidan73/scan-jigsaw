@@ -51,6 +51,7 @@ namespace ScanJigsaw.UI
             {
                 var b = UiFactory.Button(bottom.transform, labels[i], actions[i], 28);
                 UiFactory.Place((RectTransform)b.transform, new Vector2(0f, 0.5f), new Vector2(16f + i * 184f, 0f), new Vector2(168f, 60f));
+                if (i == 1) hud.HintLabel = b.GetComponentInChildren<Text>();
             }
             var ghost = UiFactory.IconButton(bottom.transform, UiFactory.GhostIcon(), "Ghost",
                 () => { if (hud.Session != null) hud.Session.GhostVisible = !hud.Session.GhostVisible; });
@@ -86,5 +87,8 @@ namespace ScanJigsaw.UI
             int s = Mathf.FloorToInt(seconds);
             return $"{s / 60:00}:{s % 60:00}";
         }
+
+        // ---- Hint levels: GameFlow writes "Hint 2/3" here while a hint shows ----
+        public Text HintLabel { get; private set; }
     }
 }
