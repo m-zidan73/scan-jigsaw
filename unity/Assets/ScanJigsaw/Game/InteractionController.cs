@@ -102,6 +102,7 @@ namespace ScanJigsaw.Game
             _dropLine = MakeLine("Drop Line", 2);
             gameObject.AddComponent<RotationGuide>().Interaction = this;
             gameObject.AddComponent<DropShadow>().Interaction = this;
+            gameObject.AddComponent<WrongSpotFeedback>().Interaction = this;
         }
 
         void Update()
