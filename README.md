@@ -30,7 +30,7 @@ If the scene is missing or out of date, use **Tools ▸ Scan Jigsaw ▸ Build Ma
 
 ### Difficulty
 
-The setup screen offers three presets, each saying what it means:
+The setup screen is kept short: buttons carry a word or two, and hovering any of them shows what it means in a tooltip beside it. The three presets:
 
 | Preset | Pieces | Axes | Ghost |
 |---|---|---|---|

@@ -13,15 +13,12 @@ namespace ScanJigsaw.UI
         public static ScanSelectScreen Build(Transform canvas, GameFlow flow)
         {
             var panel = UiFactory.Panel(canvas, UiFactory.PanelColor, "Scan Select");
-            UiFactory.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 640f));
+            UiFactory.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 430f));
             var screen = panel.gameObject.AddComponent<ScanSelectScreen>();
 
             var title = UiFactory.Ribbon(panel.transform, "Scan Jigsaw", 56);
             UiFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 34f), new Vector2(620f, 104f));
-            var sub = UiFactory.Label(panel.transform, "Turn a 3D scan into a jigsaw. Pick a scan:", 26);
-            UiFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -125f), new Vector2(680f, 40f));
-
-            float y = -190f;
+            float y = -110f;
             foreach (var path in ScanLibrary.ListSamples())
             {
                 var p = path;
@@ -29,6 +26,7 @@ namespace ScanJigsaw.UI
                 if (string.IsNullOrEmpty(name) || name == "Scans") name = Path.GetFileNameWithoutExtension(p);
                 var b = UiFactory.Button(panel.transform, Pretty(name), () => flow.ChooseScan(p));
                 UiFactory.Place((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(460f, 64f));
+                Tooltip.Attach(b.gameObject, () => "Cut this scan into a jigsaw");
                 y -= 80f;
             }
 #if UNITY_EDITOR
@@ -38,9 +36,10 @@ namespace ScanJigsaw.UI
                 if (!string.IsNullOrEmpty(path)) flow.ChooseScan(path);
             });
             UiFactory.Place((RectTransform)import.transform, new Vector2(0.5f, 1f), new Vector2(0f, y - 10f), new Vector2(460f, 64f));
+            Tooltip.Attach(import.gameObject, () => "Load your own scan (.glb, .gltf or .obj)");
 #endif
             screen._status = UiFactory.Label(panel.transform, "", 24);
-            UiFactory.Place(screen._status.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(680f, 40f));
+            UiFactory.Place(screen._status.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(580f, 40f));
             return screen;
         }
 

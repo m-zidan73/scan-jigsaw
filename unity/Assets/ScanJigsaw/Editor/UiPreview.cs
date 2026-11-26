@@ -34,10 +34,21 @@ namespace ScanJigsaw.Editor
                 var setup = MakeCanvas(cam);
                 var screen = DifficultyScreen.Build(setup.transform, flow);
                 Shoot(cam, rt, "ui_setup.png");
+                // Hover over Medium: its tooltip.
+                var medium = (RectTransform)setup.transform.Find("Difficulty/Medium Button");
+                Canvas.ForceUpdateCanvases();
+                Tooltip.Show(medium, ScanJigsaw.Game.Difficulty.Describe(50, ScanJigsaw.Game.RotationLevel.Medium));
+                Shoot(cam, rt, "ui_setup_hover.png");
+                Tooltip.Hide();
                 typeof(DifficultyScreen).GetMethod("ToggleAdvanced", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                     .Invoke(screen, null);
                 Shoot(cam, rt, "ui_setup_advanced.png");
                 Object.DestroyImmediate(setup.gameObject);
+
+                var startCanvas = MakeCanvas(cam);
+                ScanSelectScreen.Build(startCanvas.transform, flow);
+                Shoot(cam, rt, "ui_start.png");
+                Object.DestroyImmediate(startCanvas.gameObject);
 
                 var hudCanvas = MakeCanvas(cam);
                 Hud.Build(hudCanvas.transform, flow);
