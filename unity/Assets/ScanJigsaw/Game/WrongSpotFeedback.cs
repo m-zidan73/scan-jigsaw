@@ -83,6 +83,7 @@ namespace ScanJigsaw.Game
 
             var session = Interaction.Session;
             if (session != null) session.WrongDrops++;
+            p.WrongDrops++;
 
             Settle();
             var axes = RotationRules.Axes(Interaction.Level);

@@ -113,6 +113,7 @@ namespace ScanJigsaw.Game
             var kb = Keyboard.current;
             UpdateGlides();
             UpdateTurn();
+            if (Held != null) Held.HoldSeconds += Time.deltaTime;
             if (mouse == null || Cam == null) return;
 
             var pos = mouse.position.ReadValue();
@@ -126,8 +127,8 @@ namespace ScanJigsaw.Game
             if (mouse.leftButton.wasReleasedThisFrame) OnLeftUp(pos);
             if (mouse.rightButton.wasPressedThisFrame && !overUi) OnRightDown(pos);
             if (mouse.rightButton.wasReleasedThisFrame) OnRightUp();
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && _sm.IsHolding) Transition(_sm.Escape());
-            if (mouse.middleButton.wasPressedThisFrame && Held != null) SelectAxis(RotationRules.NextAxis(Level, ActiveAxis));
+            if (KeyBindings.WasPressed(GameAction.DropPiece) && _sm.IsHolding) Transition(_sm.Escape());
+            if (KeyBindings.WasPressed(GameAction.SwitchAxis) && Held != null) SelectAxis(RotationRules.NextAxis(Level, ActiveAxis));
 
             switch (_sm.State)
             {
@@ -140,10 +141,10 @@ namespace ScanJigsaw.Game
 
             if (Held != null && kb != null)
             {
-                if (kb.qKey.wasPressedThisFrame) Step(-1);
-                if (kb.eKey.wasPressedThisFrame) Step(1);
+                if (KeyBindings.WasPressed(GameAction.TurnLeft)) Step(-1);
+                if (KeyBindings.WasPressed(GameAction.TurnRight)) Step(1);
             }
-            if (kb != null && kb.homeKey.wasPressedThisFrame) FrameAll();
+            if (KeyBindings.WasPressed(GameAction.FrameAll)) FrameAll();
 
             UpdateHover(pos, overUi);
             UpdateDropGuide();
@@ -229,6 +230,7 @@ namespace ScanJigsaw.Game
             Held = p;
             p.gameObject.layer = Layers.Held;
             HeldTarget = p.transform.position + Vector3.up * 0.03f;
+            if (p.FirstPickTime < 0f) p.FirstPickTime = Time.time;
             // Lift in place: remember how far the piece is from the surface point under the cursor,
             // and fade that offset out as the cursor moves (otherwise the piece jumps to the
             // table or ghost behind it the moment it is pressed).

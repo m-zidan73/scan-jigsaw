@@ -33,6 +33,7 @@ namespace ScanJigsaw.UI
         LoadingScreen _loading;
         Hud _hud;
         WinPanel _win;
+        SettingsScreen _settings;
 
         ScanModel _scan;
         CutResult _cut;
@@ -49,6 +50,7 @@ namespace ScanJigsaw.UI
             _loading = LoadingScreen.Build(canvas);
             _hud = Hud.Build(canvas, this);
             _win = WinPanel.Build(canvas, this);
+            _settings = SettingsScreen.Build(canvas);
             SetState(FlowState.ScanSelect);
         }
 
@@ -92,6 +94,8 @@ namespace ScanJigsaw.UI
             var scan = await ScanLoader.LoadAsync(path, Fx.PieceShader);
             ReleaseScan();
             _scan = scan;
+            _scanPath = path;
+            _orientation.Clear();
         }
 
         void ReleaseScan()
@@ -105,6 +109,7 @@ namespace ScanJigsaw.UI
         {
             if (_scan == null) return;
             _scan.Mesh = MeshOps.Rotate90(_scan.Mesh, axis);
+            _orientation.Add(axis);
             ShowPreview();
         }
 
@@ -157,6 +162,7 @@ namespace ScanJigsaw.UI
             if (reuseClues != null) { Session.Clues = reuseClues; Session.ClueTitles = reuseTitles; }
             Session.GhostVisible = _ghost;
             Session.CompletedEvent += OnCompleted;
+            Session.PiecePlaced += OnPiecePlacedSave;
             Interaction.Session = Session;
             _hud.Session = Session;
             _hud.Clues.Init(Session.Clues, Session.ClueTitles);
@@ -229,14 +235,59 @@ namespace ScanJigsaw.UI
             _hintRoutine = null;
         }
 
+        /// <summary>
+        /// Spreads the loose pieces out around the stand again and turns each one so its textured
+        /// front faces the current view (still on the 15° grid of the allowed axes).
+        /// </summary>
         public void Tidy()
         {
             if (Session == null || State != FlowState.Playing) return;
-            foreach (var (piece, pos, rot) in PuzzleBuilder.ScatterPoses(Session, ++_tidySeed, keepRotation: true))
+            if (Rig != null) Session.ToCamera = -Rig.TargetForward;
+            foreach (var (piece, pos, rot) in PuzzleBuilder.ScatterPoses(Session, ++_tidySeed, keepRotation: false))
                 if (piece != Interaction.Held) Interaction.StartGlide(piece.transform, pos, rot, 0.4f, null);
         }
 
-        void OnCompleted() => StartCoroutine(WinRoutine());
+        /// <summary>
+        /// Edges button: the same third or so of the scan's edge pieces (see <see cref="EdgeHelp"/>)
+        /// glow for a few seconds, if they're still loose. The rest of the edge is up to the player.
+        /// </summary>
+        public void ShowEdges()
+        {
+            if (Session == null || State != FlowState.Playing || Session.EdgePieceIds.Count == 0) return;
+            var chosen = EdgeHelp.Choose(Session.EdgePieceIds, Seed);
+            var pieces = new System.Collections.Generic.List<PieceView>();
+            foreach (var p in Session.Pieces)
+                if (!p.Placed && chosen.Contains(p.Id)) pieces.Add(p);
+            if (_edgeRoutine != null) StopCoroutine(_edgeRoutine);
+            _edgeRoutine = StartCoroutine(EdgeRoutine(pieces));
+        }
+
+        /// <summary>Pieces the Edges button is lighting up right now (for tests).</summary>
+        public System.Collections.Generic.IReadOnlyList<PieceView> ShownEdges => _shownEdges;
+
+        System.Collections.Generic.List<PieceView> _shownEdges = new();
+        Coroutine _edgeRoutine;
+
+        IEnumerator EdgeRoutine(System.Collections.Generic.List<PieceView> pieces)
+        {
+            _shownEdges = pieces;
+            for (float t = 0f; t < EdgeHelp.ShowSeconds; t += Time.deltaTime)
+            {
+                foreach (var p in pieces)
+                    if (p != null && !p.Placed && p != Interaction.Held) GlowDriver.SetGlow(p.Renderer, 0.5f + 0.5f * Mathf.Sin(t * 6f));
+                yield return null;
+            }
+            foreach (var p in pieces)
+                if (p != null && !p.Placed && p != Interaction.Held) GlowDriver.SetGlow(p.Renderer, 0f);
+            _shownEdges = new System.Collections.Generic.List<PieceView>();
+            _edgeRoutine = null;
+        }
+
+        void OnCompleted()
+        {
+            SaveStore.Delete(); // a finished puzzle has nothing to resume
+            StartCoroutine(WinRoutine());
+        }
 
         IEnumerator WinRoutine()
         {
@@ -258,6 +309,7 @@ namespace ScanJigsaw.UI
 
         public void BackToMenu()
         {
+            SaveNow();
             ClearSession();
             HidePreview();
             ReleaseScan();
@@ -275,6 +327,7 @@ namespace ScanJigsaw.UI
             if (Session != null)
             {
                 Session.CompletedEvent -= OnCompleted;
+                Session.PiecePlaced -= OnPiecePlacedSave;
                 Destroy(Session.gameObject);
                 Session = null;
             }
@@ -285,6 +338,11 @@ namespace ScanJigsaw.UI
         {
             if (State == FlowState.Difficulty && _preview != null)
                 _preview.transform.Rotate(0f, 72f * Time.deltaTime, 0f, Space.World); // 0.2 turns per second
+            if (State == FlowState.Playing && Time.unscaledTime >= _nextAutosave)
+            {
+                _nextAutosave = Time.unscaledTime + AutosaveSeconds;
+                SaveNow();
+            }
             if (State == FlowState.Won)
                 Rig.Orbit(new Vector2(10f * Time.deltaTime / Mathf.Max(Rig.Sensitivity, 1e-3f), 0f));
 #if UNITY_EDITOR
@@ -382,6 +440,102 @@ namespace ScanJigsaw.UI
             if (_hud != null && _hud.HintLabel != null) _hud.HintLabel.text = HintLadder.Label(0);
         }
 
-        void OnDestroy() => EndHintVisual();
+        void OnDestroy()
+        {
+            SaveNow(); // leaving Play mode keeps the puzzle
+            EndHintVisual();
+        }
+
+        void OnApplicationQuit() => SaveNow();
+
+        // ---- controls and save / resume ------------------------------------------------------
+
+        public void OpenSettings() => _settings.Open();
+
+        const float AutosaveSeconds = 10f;
+        float _nextAutosave;
+        string _scanPath;
+        readonly System.Collections.Generic.List<int> _orientation = new();
+
+        void OnPiecePlacedSave(PieceView p, Vector3 contact) => SaveNow();
+
+        /// <summary>Writes the puzzle in progress to the save slot (nothing when no puzzle is being played).</summary>
+        public void SaveNow()
+        {
+            if (Session == null || State != FlowState.Playing || Session.Completed || string.IsNullOrEmpty(_scanPath)) return;
+            try { SaveStore.Write(Snapshot()); }
+            catch (Exception e) { Debug.LogWarning("[Save] couldn't write the save: " + e.Message); } // e.g. pieces already gone while Play mode ends
+        }
+
+        SaveData Snapshot()
+        {
+            var data = new SaveData
+            {
+                ScanPath = _scanPath,
+                Rotations = new System.Collections.Generic.List<int>(_orientation),
+                PieceCount = Session.Total,
+                Level = (int)Session.Rotation,
+                Seed = Seed,
+                ElapsedSeconds = Session.ElapsedSeconds,
+                HintsUsed = Session.HintsUsed,
+                HintPenaltySeconds = Session.HintPenaltySeconds,
+                WrongDrops = Session.WrongDrops,
+                BestStreak = Session.BestStreak,
+                GhostVisible = Session.GhostVisible,
+            };
+            foreach (var p in Session.Pieces)
+            {
+                if (p.Placed) data.PlacedIds.Add(p.Id);
+                else data.Loose.Add(new SaveData.PiecePose { Id = p.Id, Position = p.transform.position, Rotation = p.transform.rotation });
+            }
+            return data;
+        }
+
+        /// <summary>Continue button: rebuilds the saved puzzle (same scan, turn, cut and seed) and puts every piece back.</summary>
+        public void ContinueSaved() => _ = ContinueSavedAsync();
+
+        public async Task ContinueSavedAsync()
+        {
+            var data = SaveStore.Read();
+            if (data == null) return;
+            if (!System.IO.File.Exists(data.ScanPath))
+            {
+                _select.SetStatus("The saved scan can't be found any more.");
+                SaveStore.Delete();
+                _select.Refresh();
+                return;
+            }
+            _select.SetStatus("Loading your puzzle…");
+            try
+            {
+                await LoadScan(data.ScanPath);
+                foreach (int axis in data.Rotations) RotateScan(axis);
+                HidePreview();
+                Seed = data.Seed;
+                _rotation = (RotationLevel)data.Level;
+                await StartWithScan(data.PieceCount, data.GhostVisible);
+                if (Session != null) ApplySave(data);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                SetState(FlowState.ScanSelect);
+                _select.SetStatus("Couldn't load the saved puzzle: " + e.Message);
+            }
+            _select.SetStatus("");
+        }
+
+        void ApplySave(SaveData data)
+        {
+            var poses = new System.Collections.Generic.Dictionary<int, SaveData.PiecePose>();
+            foreach (var pose in data.Loose) poses[pose.Id] = pose;
+            foreach (var p in Session.Pieces)
+            {
+                if (data.PlacedIds.Contains(p.Id)) Session.MarkPlaced(p, p.SlotPosition, notify: false);
+                else if (poses.TryGetValue(p.Id, out var pose)) p.transform.SetPositionAndRotation(pose.Position, pose.Rotation);
+            }
+            Session.Restore(data.ElapsedSeconds, data.HintsUsed, data.HintPenaltySeconds, data.WrongDrops, data.BestStreak);
+            Interaction.FrameAll();
+        }
     }
 }

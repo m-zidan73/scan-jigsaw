@@ -46,7 +46,10 @@ namespace ScanJigsaw.Tests
             var guide = interaction.GetComponent<RotationGuide>();
             var piece = _flow.Session.Pieces[1];
             yield return HoldTurnedFromSlot(piece, interaction);
-            Assert.IsTrue(guide.HintTick.enabled, "the ghost tick shows on Easy");
+            Assert.IsFalse(guide.HintTick.enabled, "no hint the moment a piece is picked up");
+            piece.HoldSeconds = RotationHint.DelaySeconds; // as if the player has been stuck on it a while
+            yield return null;
+            Assert.IsTrue(guide.HintTick.enabled, "the ghost tick shows on Easy once the player is stuck");
             Assert.AreEqual(3, guide.HintSteps, "three steps forward to the slot");
             interaction.DropHeld();
             yield return null;
@@ -61,6 +64,8 @@ namespace ScanJigsaw.Tests
             var guide = interaction.GetComponent<RotationGuide>();
             var piece = _flow.Session.Pieces[1];
             yield return HoldTurnedFromSlot(piece, interaction);
+            piece.HoldSeconds = 60f; // even when stuck, Medium shows no hint
+            yield return null;
             Assert.IsFalse(guide.HintTick.enabled, "no hint on Medium");
             interaction.DropHeld();
         }

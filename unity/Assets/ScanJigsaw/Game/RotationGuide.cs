@@ -212,7 +212,7 @@ namespace ScanJigsaw.Game
 
         void UpdateHint(PieceView held, Vector3 center, float r, Vector3 axis)
         {
-            if (!RotationHint.Enabled(Interaction.Level)) { HideHint(); return; }
+            if (!RotationHint.ShouldShow(Interaction.Level, held.HoldSeconds, held.WrongDrops)) { HideHint(); return; }
             var rot = held.transform.rotation;
             var hintDir = RotationHint.HintDirection(rot, held.SlotRotation, axis);
             int? steps = RotationHint.StepsToSlot(rot, held.SlotRotation, axis);

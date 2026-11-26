@@ -75,6 +75,20 @@ namespace ScanJigsaw.Tests
         }
 
         [UnityTest]
+        public IEnumerator Samples_EdgePieces_AreFoundButNotEveryPiece()
+        {
+            foreach (var path in ScanLibrary.ListSamples())
+            {
+                ScanModel model = null;
+                yield return Await(ScanLoader.LoadAsync(path, Lit), m => model = m);
+                var cut = PuzzleCutter.Cut(model.Mesh, new CutSettings { PieceCount = 25, Seed = 1 }, null);
+                var edges = EdgeFinder.EdgePieces(cut);
+                Debug.Log($"[Edges] {model.Name}: {edges.Count} of {cut.Pieces.Count} pieces are on the open border");
+                Assert.Less(edges.Count, cut.Pieces.Count, $"{model.Name}: shared borders are not counted as open");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Samples_CutIntoFinitePieces()
         {
             foreach (var path in ScanLibrary.ListSamples())

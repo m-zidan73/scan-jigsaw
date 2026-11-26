@@ -16,7 +16,7 @@ namespace ScanJigsaw.Game
         public const float DistanceFactor = 0.9f;
 
         /// <summary>Wobble length in seconds, peak tilt in degrees and number of swings.</summary>
-        public const float WobbleSeconds = 0.4f, WobbleAmplitude = 6f, WobbleSwings = 3f;
+        public const float WobbleSeconds = 0.4f, WobbleAmplitude = 7.5f, WobbleSwings = 3f;
 
         /// <summary>True when the piece is close to its slot but turned too far to snap.</summary>
         public static bool IsWrongAngle(float distance, float radius, float angleDeg) =>

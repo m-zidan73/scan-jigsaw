@@ -17,6 +17,13 @@ namespace ScanJigsaw.Game
         /// <summary>Which way the textured front of the piece faces, in piece space (unit; zero if unknown).</summary>
         public Vector3 FrontNormal;
 
+        /// <summary>Time.time when the player first picked this piece up (-1 = never).</summary>
+        public float FirstPickTime = -1f;
+        /// <summary>Total seconds the player has held this piece.</summary>
+        public float HoldSeconds;
+        /// <summary>Times this piece was dropped by its slot at the wrong angle.</summary>
+        public int WrongDrops;
+
         public bool Placed;
         public MeshRenderer Renderer;
         public MeshCollider Collider;

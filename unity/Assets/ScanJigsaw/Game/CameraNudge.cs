@@ -8,8 +8,23 @@ namespace ScanJigsaw.Game
     /// </summary>
     public static class CameraNudge
     {
-        public const float InSeconds = 0.25f;
-        public const float OutSeconds = 0.35f;
+        public const float InSeconds = 0.18f;
+        public const float OutSeconds = 0.5f;
+
+        /// <summary>Push for a quick placement and for a hard-won one (share of the camera distance).</summary>
+        public const float QuickStrength = 0.05f, HardStrength = 0.16f;
+        /// <summary>Seconds of effort (from first picking the piece up to the snap) for the full push.</summary>
+        public const float HardSeconds = 60f;
+
+        /// <summary>
+        /// Push strength for a piece that took <paramref name="effortSeconds"/> to place: about 5% of
+        /// the camera distance for a quick one, easing up to 16% at a minute or more.
+        /// </summary>
+        public static float StrengthFor(float effortSeconds)
+        {
+            float t = UnityEngine.Mathf.Clamp01(effortSeconds / HardSeconds);
+            return UnityEngine.Mathf.Lerp(QuickStrength, HardStrength, t * t * (3f - 2f * t));
+        }
         public const float TotalSeconds = InSeconds + OutSeconds;
 
         /// <summary>Push amount (0..1) at <paramref name="t"/> seconds after the snap.</summary>

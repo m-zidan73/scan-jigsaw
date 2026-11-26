@@ -79,6 +79,73 @@ namespace ScanJigsaw.Tests
             }
         }
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator SaveAndContinue_PutsEveryPieceBack()
+        {
+            yield return StartPuzzle(25, RotationLevel.Medium);
+            var session = _flow.Session;
+            for (int i = 0; i < 3; i++) session.MarkPlaced(session.Pieces[i], session.Pieces[i].SlotPosition);
+            var loose = session.Pieces[10];
+            var pose = (pos: loose.transform.position + new Vector3(0.2f, 0f, 0.1f), rot: Quaternion.Euler(0f, 30f, 0f) * loose.transform.rotation);
+            loose.transform.SetPositionAndRotation(pose.pos, pose.rot);
+            session.AddHint(20f);
+            float elapsed = session.ElapsedSeconds;
+
+            _flow.BackToMenu(); // saves
+            yield return null;
+            Assert.IsTrue(SaveStore.Exists, "leaving to the menu saves the puzzle");
+
+            var task = _flow.ContinueSavedAsync();
+            float start = Time.realtimeSinceStartup;
+            while (!task.IsCompleted && Time.realtimeSinceStartup - start < 120f) yield return null;
+            if (task.IsFaulted) Assert.Fail(task.Exception.GetBaseException().ToString());
+            Assert.AreEqual(FlowState.Playing, _flow.State);
+
+            var back = _flow.Session;
+            Assert.AreEqual(RotationLevel.Medium, back.Rotation);
+            Assert.AreEqual(3, back.PlacedCount);
+            for (int i = 0; i < 3; i++) Assert.IsTrue(back.Pieces[i].Placed);
+            Assert.Less(Vector3.Distance(pose.pos, back.Pieces[10].transform.position), 1e-4f, "loose pieces are where they were left");
+            Assert.Less(Quaternion.Angle(pose.rot, back.Pieces[10].transform.rotation), 0.01f);
+            Assert.AreEqual(1, back.HintsUsed);
+            Assert.GreaterOrEqual(back.ElapsedSeconds, elapsed - 0.01f, "the timer carries on from where it was");
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Edges_LightUpAboutAThirdOfTheEdgePieces()
+        {
+            yield return SceneManager.LoadSceneAsync("Main", LoadSceneMode.Single);
+            yield return null;
+            _flow = Object.FindFirstObjectByType<GameFlow>();
+            string statue = null;
+            foreach (var s in ScanLibrary.ListSamples()) if (s.Contains("gothic")) statue = s;
+            Assume.That(statue, Is.Not.Null, "needs the statue sample, which has an open edge");
+            var task = _flow.StartPuzzle(statue, 25, true);
+            float start = Time.realtimeSinceStartup;
+            while (_flow.State != FlowState.Playing && Time.realtimeSinceStartup - start < 90f) yield return null;
+            var edges = _flow.Session.EdgePieceIds;
+            Assert.Greater(edges.Count, 0);
+            _flow.ShowEdges();
+            yield return null;
+            int shown = _flow.ShownEdges.Count;
+            Assert.Greater(shown, 0);
+            Assert.LessOrEqual(shown, Mathf.CeilToInt(edges.Count * 0.4f), "only part of the edge is revealed");
+            foreach (var p in _flow.ShownEdges) Assert.IsTrue(edges.Contains(p.Id));
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Tidy_TurnsLoosePiecesToFaceTheCamera()
+        {
+            yield return StartPuzzle(25, RotationLevel.Hard);
+            var rig = Object.FindFirstObjectByType<CameraRig>();
+            foreach (var p in _flow.Session.Pieces) p.transform.rotation = Quaternion.Euler(180f, 0f, 0f) * p.transform.rotation; // turn them all over
+            _flow.Tidy();
+            yield return new WaitForSeconds(0.6f);
+            var toCamera = -rig.TargetForward;
+            foreach (var p in _flow.Session.Pieces)
+                Assert.Greater(Vector3.Dot(p.transform.rotation * p.FrontNormal, toCamera), 0.6f, $"piece {p.Id} faces the camera after Tidy");
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator Release_AwayFromSlot_PieceStaysPut()
         {

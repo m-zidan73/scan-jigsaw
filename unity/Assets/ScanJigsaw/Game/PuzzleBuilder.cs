@@ -25,6 +25,7 @@ namespace ScanJigsaw.Game
             var cam = Camera.main;
             session.ToCamera = toCamera ?? (cam != null ? -cam.transform.forward : Vector3.zero);
             session.GhostMaterial = fx.Ghost;
+            session.EdgePieceIds = EdgeFinder.EdgePieces(cut);
             var ghostRoot = new GameObject("Ghost").transform;
             ghostRoot.SetParent(root.transform, false);
 

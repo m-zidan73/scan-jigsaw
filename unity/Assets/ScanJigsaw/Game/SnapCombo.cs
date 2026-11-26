@@ -15,7 +15,6 @@ namespace ScanJigsaw.Game
         public InteractionController Interaction;
 
         /// <summary>Camera push at the peak, as a share of the camera's distance to the piece.</summary>
-        public float NudgeStrength = 0.022f;
         public float LabelSeconds = 1.2f;
 
         public ComboStreak Streak { get; } = new();
@@ -53,7 +52,9 @@ namespace ScanJigsaw.Game
             if (_session != null && count > _session.BestStreak) _session.BestStreak = count;
 
             var rig = Interaction != null ? Interaction.Rig : null;
-            if (rig != null) rig.Nudge(p.SlotPosition, NudgeStrength * Mathf.Lerp(1f, 1.3f, (intensity - 1f) / (ComboStreak.MaxIntensity - 1f)));
+            // Harder-won pieces land harder; a combo adds a little on top.
+            float effort = p.FirstPickTime >= 0f ? Time.time - p.FirstPickTime : 0f;
+            if (rig != null) rig.Nudge(p.SlotPosition, CameraNudge.StrengthFor(effort) * Mathf.Lerp(1f, 1.3f, (intensity - 1f) / (ComboStreak.MaxIntensity - 1f)));
 
             if (count >= 2) ShowLabel(p, count);
         }

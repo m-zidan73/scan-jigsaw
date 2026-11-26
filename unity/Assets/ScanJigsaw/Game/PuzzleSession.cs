@@ -21,6 +21,9 @@ namespace ScanJigsaw.Game
         /// <summary>Direction from the table toward the opening camera; scattered pieces face their front this way (zero = no preference).</summary>
         public Vector3 ToCamera;
 
+        /// <summary>Ids of the pieces on the scan's open border (see EdgeFinder); empty for a closed scan.</summary>
+        public System.Collections.Generic.List<int> EdgePieceIds = new();
+
         /// <summary>Four views of the finished model, captured before the pieces are scattered.</summary>
         public Texture2D[] Clues;
         /// <summary>Card title for each clue photo (same order as <see cref="Clues"/>).</summary>
@@ -55,7 +58,10 @@ namespace ScanJigsaw.Game
             }
         }
 
-        public void MarkPlaced(PieceView p, Vector3 contactPoint)
+        public void MarkPlaced(PieceView p, Vector3 contactPoint) => MarkPlaced(p, contactPoint, notify: true);
+
+        /// <summary>Puts a piece in its slot. With <paramref name="notify"/> off (restoring a save) no ripple, sound or win fires.</summary>
+        public void MarkPlaced(PieceView p, Vector3 contactPoint, bool notify)
         {
             if (p.Placed) return;
             p.Placed = true;
@@ -64,6 +70,7 @@ namespace ScanJigsaw.Game
             ScanJigsaw.FX.GlowDriver.SetPlaced(p.Renderer, true);
             if (p.GhostRenderer != null) p.GhostRenderer.gameObject.SetActive(false);
             PlacedCount++;
+            if (!notify) return;
             PiecePlaced?.Invoke(p, contactPoint);
             if (Completed) CompletedEvent?.Invoke();
         }
@@ -105,6 +112,16 @@ namespace ScanJigsaw.Game
             HintsUsed++;
             HintPenaltySeconds += penaltySeconds;
             ElapsedSeconds += penaltySeconds;
+        }
+
+        /// <summary>Restores the timer and counters from a save.</summary>
+        public void Restore(float elapsedSeconds, int hintsUsed, float hintPenaltySeconds, int wrongDrops, int bestStreak)
+        {
+            ElapsedSeconds = elapsedSeconds;
+            HintsUsed = hintsUsed;
+            HintPenaltySeconds = hintPenaltySeconds;
+            WrongDrops = wrongDrops;
+            BestStreak = bestStreak;
         }
 
         // ---- wrong-spot wobble ----

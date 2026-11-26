@@ -15,6 +15,16 @@ namespace ScanJigsaw.Game
         /// <summary>The hint is shown on Easy only. Medium and Hard players work out the turn themselves.</summary>
         public static bool Enabled(RotationLevel level) => level == RotationLevel.Easy;
 
+        /// <summary>Seconds a piece has to be held (in total) before its rotation hint appears.</summary>
+        public const float DelaySeconds = 12f;
+
+        /// <summary>
+        /// Show the hint only when the player seems stuck on this piece: held for
+        /// <see cref="DelaySeconds"/> in total, or dropped by its slot at the wrong angle. Easy only.
+        /// </summary>
+        public static bool ShouldShow(RotationLevel level, float holdSeconds, int wrongDrops) =>
+            Enabled(level) && (holdSeconds >= DelaySeconds || wrongDrops > 0);
+
         /// <summary>
         /// Signed degrees in (-180, 180] to turn <paramref name="current"/> around <paramref name="axis"/>
         /// so it matches <paramref name="slot"/>, or null when no turn around that axis gets within

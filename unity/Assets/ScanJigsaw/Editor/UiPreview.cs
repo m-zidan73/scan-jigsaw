@@ -45,10 +45,21 @@ namespace ScanJigsaw.Editor
                 Shoot(cam, rt, "ui_setup_advanced.png");
                 Object.DestroyImmediate(setup.gameObject);
 
+                // Start screen with a saved puzzle waiting (a throwaway save file).
+                var oldPath = ScanJigsaw.Game.SaveStore.PathOverride;
+                ScanJigsaw.Game.SaveStore.PathOverride = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "scanjigsaw-preview-save.json");
+                ScanJigsaw.Game.SaveStore.Write(new ScanJigsaw.Game.SaveData { ScanPath = "C:/scans/marble_bust_01.glb", PieceCount = 25, ElapsedSeconds = 200f });
                 var startCanvas = MakeCanvas(cam);
                 ScanSelectScreen.Build(startCanvas.transform, flow);
                 Shoot(cam, rt, "ui_start.png");
                 Object.DestroyImmediate(startCanvas.gameObject);
+                ScanJigsaw.Game.SaveStore.Delete();
+                ScanJigsaw.Game.SaveStore.PathOverride = oldPath;
+
+                var settingsCanvas = MakeCanvas(cam);
+                SettingsScreen.Build(settingsCanvas.transform).Open();
+                Shoot(cam, rt, "ui_settings.png");
+                Object.DestroyImmediate(settingsCanvas.gameObject);
 
                 var hudCanvas = MakeCanvas(cam);
                 Hud.Build(hudCanvas.transform, flow);
