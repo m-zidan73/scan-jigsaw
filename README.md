@@ -4,6 +4,8 @@ Turn any 3D scan into a 3D jigsaw puzzle. Import a GLB, glTF or OBJ scan (for ex
 
 It's a PC prototype that runs in the Unity Editor (Play mode; no standalone build).
 
+How it was made, the design reasoning, and what worked and didn't with AI assistance: [documentation.md](documentation.md).
+
 ## Run it
 
 1. Open the `unity/` folder in **Unity 6000.4.9f1** (URP).
