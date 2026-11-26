@@ -66,6 +66,20 @@ namespace ScanJigsaw.Tests
         }
 
         [UnityTest, Timeout(120000)]
+        public IEnumerator Scatter_ShowsEveryPiecesFrontToTheOpeningCamera()
+        {
+            yield return StartPuzzle(25, RotationLevel.Medium);
+            var rig = Object.FindFirstObjectByType<CameraRig>();
+            var toCamera = -rig.TargetForward;
+            foreach (var p in _flow.Session.Pieces)
+            {
+                Assert.AreNotEqual(Vector3.zero, p.FrontNormal, $"piece {p.Id} knows its front");
+                float facing = Vector3.Dot(p.transform.rotation * p.FrontNormal, toCamera);
+                Assert.Greater(facing, 0.6f, $"piece {p.Id} shows its front to the camera");
+            }
+        }
+
+        [UnityTest, Timeout(120000)]
         public IEnumerator Release_AwayFromSlot_PieceStaysPut()
         {
             yield return StartPuzzle(25);

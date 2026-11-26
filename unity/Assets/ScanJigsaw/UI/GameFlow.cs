@@ -152,7 +152,8 @@ namespace ScanJigsaw.UI
             if (reuseClues != null && Session != null) Session.OwnsClues = false;
             ClearSession();
             HidePreview();
-            Session = PuzzleBuilder.Build(_scan, _cut, null, StandTop, StandRadius, Fx, Seed, captureClues: reuseClues == null, rotation: _rotation);
+            Session = PuzzleBuilder.Build(_scan, _cut, null, StandTop, StandRadius, Fx, Seed, captureClues: reuseClues == null, rotation: _rotation,
+                toCamera: Rig != null ? -Rig.TargetForward : (Vector3?)null);
             if (reuseClues != null) { Session.Clues = reuseClues; Session.ClueTitles = reuseTitles; }
             Session.GhostVisible = _ghost;
             Session.CompletedEvent += OnCompleted;

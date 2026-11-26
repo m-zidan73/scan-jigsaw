@@ -14,6 +14,9 @@ namespace ScanJigsaw.Game
         /// <summary>Bounding radius around the pivot, used for all snap distances.</summary>
         public float Radius;
 
+        /// <summary>Which way the textured front of the piece faces, in piece space (unit; zero if unknown).</summary>
+        public Vector3 FrontNormal;
+
         public bool Placed;
         public MeshRenderer Renderer;
         public MeshCollider Collider;

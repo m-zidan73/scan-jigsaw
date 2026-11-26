@@ -35,6 +35,9 @@ namespace ScanJigsaw.Game
         public Camera Camera => _cam != null ? _cam : (_cam = GetComponent<Camera>());
         public Vector3 Pivot => _pivot;
 
+        /// <summary>Where the camera will look once it settles (framing keeps this direction).</summary>
+        public Vector3 TargetForward => Quaternion.Euler(_targetPitch, _targetYaw, 0f) * Vector3.forward;
+
         void Awake()
         {
             _cam = GetComponent<Camera>();

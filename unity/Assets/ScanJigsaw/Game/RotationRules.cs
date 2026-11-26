@@ -45,6 +45,38 @@ namespace ScanJigsaw.Game
             return q;
         }
 
+        /// <summary>
+        /// Like <see cref="ScatterRotation"/>, but picks among the turns whose result shows the
+        /// piece's textured front (<paramref name="localFront"/>, in piece space) to the camera:
+        /// the front must point within about 50° of <paramref name="toCamera"/>. A random turn is
+        /// chosen among those; if none qualifies (Easy, front pointing straight down), the turn
+        /// that faces the camera best. Turns stay on the same 15° grid and allowed axes, so the
+        /// slot rotation is always reachable.
+        /// </summary>
+        public static Quaternion FacingScatterRotation(RotationLevel level, System.Random rng, Quaternion slotRotation, Vector3 localFront, Vector3 toCamera, float minDot = 0.64f)
+        {
+            var front = slotRotation * localFront;
+            if (front.sqrMagnitude < 1e-8f) return ScatterRotation(level, rng);
+            front.Normalize();
+            toCamera.Normalize();
+            int nb = level >= RotationLevel.Medium ? 24 : 1, nc = level >= RotationLevel.Hard ? 24 : 1;
+            var good = new System.Collections.Generic.List<Quaternion>();
+            var best = Quaternion.identity;
+            float bestDot = float.NegativeInfinity;
+            for (int a = 0; a < 24; a++)
+            for (int b = 0; b < nb; b++)
+            for (int c = 0; c < nc; c++)
+            {
+                var q = Quaternion.AngleAxis(a * StepDegrees, Vector3.up)
+                      * Quaternion.AngleAxis(b * StepDegrees, Vector3.right)
+                      * Quaternion.AngleAxis(c * StepDegrees, Vector3.forward);
+                float dot = Vector3.Dot(q * front, toCamera);
+                if (dot >= minDot) good.Add(q);
+                if (dot > bestDot) { bestDot = dot; best = q; }
+            }
+            return good.Count > 0 ? good[rng.Next(good.Count)] : best;
+        }
+
         /// <summary>Whether the ghost model is available at all: not on Hard, and not with 100 pieces.</summary>
         public static bool GhostAllowed(RotationLevel level, int pieceCount) => level != RotationLevel.Hard && pieceCount < 100;
 

@@ -18,6 +18,9 @@ namespace ScanJigsaw.Game
         /// <summary>Which axes a held piece may turn around (set on the setup screen).</summary>
         public RotationLevel Rotation = RotationLevel.Easy;
 
+        /// <summary>Direction from the table toward the opening camera; scattered pieces face their front this way (zero = no preference).</summary>
+        public Vector3 ToCamera;
+
         /// <summary>Four views of the finished model, captured before the pieces are scattered.</summary>
         public Texture2D[] Clues;
         /// <summary>Card title for each clue photo (same order as <see cref="Clues"/>).</summary>
